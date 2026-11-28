@@ -882,3 +882,15 @@ body.has-dock main { padding-bottom: calc(110px + var(--safe-bottom)); }
 /* 시작 전에는 연습 화면 아래 조작부를 가리지 않도록 여백, 조작은 시작 뒤에 */
 body.sess-ready .sess .ctl-dock { visibility: hidden; }
 body.sess-ready main { padding-bottom: 120px; }
+
+/* v2.12.0 연주 평가: 틀린 자리 빨간 표시(악보·TAB) */
+/* 오선(밝은 종이)·TAB(어두운 바탕) 모두에서 보이게: 음표 머리·기둥·숫자만 칠함(숫자 뒤 바탕 사각형은 그대로) */
+.ev-bad1 path, text.ev-bad1, .ev-bad1 text { fill: #f07070 !important; stroke: #f07070; }
+.ev-bad2 path, text.ev-bad2, .ev-bad2 text { fill: #e53030 !important; stroke: #e53030; }
+.ev-bad3 path, text.ev-bad3, .ev-bad3 text { fill: #d40000 !important; stroke: #d40000; }
+text.ev-bad1, text.ev-bad2, text.ev-bad3 { font-weight: 700; }
+.heat-list { display: grid; gap: 14px; margin-top: 12px; }
+.heat-item h4 { margin: 0 0 4px; font-size: 14px; }
+.heat-legend { display: flex; gap: 10px; align-items: center; font-size: 12px; color: #9aa6b8; margin-top: 6px; }
+.heat-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.rg-c.miss { background: rgba(255, 77, 77, 0.28) !important; box-shadow: inset 0 0 0 2px #ff4d4d; }

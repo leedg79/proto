@@ -112,6 +112,17 @@ export function expect(label = "", t = null, extra = {}) {
   if (last && Math.abs(last.t - tt) < 0.03) return;   // 같은 순간에 여러 줄(핑거링·화음)은 어택 1번
   sched.push({ t: tt, label, ...extra });
 }
+// 따라 치기 중간 결과: [from, to) 시각의 기대음마다 { i, ok, why } (마디 끝 빨간 표시용, 기록 없음)
+export function followPeek(from, to) {
+  if (!on) return [];
+  const a = cur && !cur.reported && cur.target.kind === "follow" ? cur : closeTimer && closeTimer.c && closeTimer.c.target.kind === "follow" ? closeTimer.c : null;
+  if (!a) return [];
+  const ex = sched.filter(e => e.t >= from && e.t < to);
+  return E.followStatus(ex, a.notes, a.onsets, a.target.window || 0.12);
+}
+// 순서 대상에서 틀린 자리(기대한 음 번호)를 알려 줌: fn({ idx, midi, label })
+const missSubs = new Set();
+export function onMiss(fn) { missSubs.add(fn); return () => missSubs.delete(fn); }
 // 안내 문구만 표시(판정 없음)
 export function info(text) { if (on) emit(text, ""); }
 // 모듈이 직접 판정한 결과(테크닉 등)
@@ -143,7 +154,7 @@ function onNote(midi, t) {
   if (k !== "note" && k !== "set" && k !== "seq" && k !== "count") { emit(null); return; }
   const r = E.feedNote(cur, midi, t);
   cur = { ...r.a, reported: false };
-  if (k === "seq" && r.event === "wrong") lastWrong = { midi, t };
+  if (k === "seq" && r.event === "wrong") { lastWrong = { midi, t }; for (const f of missSubs) { try { f({ idx: cur.idx, midi, label: cur.target.label }); } catch (_) {} } }
   if (r.event === "ok" && (k === "note" || k === "seq" || k === "count")) {
     settle();
     // 반복 대상(릭 익히기 등): 다 친 뒤 같은 대상으로 다시 시작

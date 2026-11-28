@@ -10,7 +10,8 @@ const STYLE = {
   target:    { fill: "#a6f36b", stroke: "#10180a", text: "#10180a", r: 1 },
   changed:   { fill: "#ff9f43", stroke: "#10180a", text: "#1d1000", r: 1 },
   ghost:     { fill: "none", stroke: "#5f6c80", text: "#7d8a9c", r: 0.82 },
-  ghostRoot: { fill: "none", stroke: "#a6f36b", text: "#a6f36b", r: 0.82 }
+  ghostRoot: { fill: "none", stroke: "#a6f36b", text: "#a6f36b", r: 0.82 },
+  bad:       { fill: "#ff4d4d", stroke: "#fff", text: "#fff", r: 1.12 }
 };
 
 export function scaleBoardSvg(notes, { from = 0, to = 15, strings = [], labels = true, path = null } = {}) {
@@ -55,7 +56,7 @@ export function scaleBoardSvg(notes, { from = 0, to = 15, strings = [], labels =
     }
   }
   // 흐린 음 먼저, 강조 음 나중에
-  const rank = { ghost: 0, ghostRoot: 1, note: 2, changed: 3, root: 3, target: 4, active: 5 };
+  const rank = { ghost: 0, ghostRoot: 1, note: 2, changed: 3, root: 3, target: 4, bad: 4.5, active: 5 };
   for (const n of [...notes].sort((a, b) => rank[a.kind] - rank[b.kind])) {
     if (n.f < from || n.f > to) continue;
     const st = STYLE[n.kind] || STYLE.note;

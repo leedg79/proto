@@ -53,7 +53,7 @@ const CHORD_TASKS = [
 
 // Scales: 레벨 = 스케일 종류, 과제 = 숙련 단계(모양 → 근음 위치(무작위·4도·반음) → 시작음 → (모드 전환) → 블록 연결 → 화성 적용)
 // 구체적인 스케일은 학습 주제로 고름
-function scaleTasks({ modes = false, apply = true } = {}) {
+function scaleTasks({ modes = false, chordTones = false } = {}) {
   const w = modes ? "포지션" : "블록";
   return [
     { id: "shape-learning", name: "기본 모양 익히기 · Shape Learning", type: "scale", unit: UNIT.shapeCycle },
@@ -61,7 +61,8 @@ function scaleTasks({ modes = false, apply = true } = {}) {
     { id: "start-note", name: "시작음 바꿔 치기 · Start Note", type: "finding", unit: UNIT.allDegrees },
     ...(modes ? [{ id: "mode-switch", name: "모드 전환 · Mode Switch", type: "scale", unit: UNIT.modeCycle }] : []),
     { id: "neck-transition", name: `${w} 연결 · ${modes ? "Position" : "Block"} Transition`, type: "scale", unit: UNIT.mission },
-    ...(apply ? [{ id: "chord-scale", name: "코드 전환하며 익히기 · Chord-Scale", type: "play", unit: { kind: "mission", size: 1, label: "진행 2바퀴 = 1회" } }] : [])
+    // v2.12.0: 스케일마다 대표 반주 2~3개(장르별 백킹 묶음). S4는 마디 코드의 코드톤
+    { id: "chord-scale", name: chordTones ? "반주와 함께 코드톤 · Chord Tones over Backing" : "반주와 함께 치기 · Play over Backing", type: "play", unit: { kind: "mission", size: 1, label: "진행 2바퀴 = 1회" } }
   ];
 }
 
@@ -105,11 +106,21 @@ const MY_LICK_TASKS = [
   ...LICK_TASKS
 ];
 
-const PLAY_TASKS = [
-  CHORD_TASKS.find(t => t.id === "play-session"),
+// v2.12.0 Chords 재편: C5 보이싱 선택 / C6 장르별 컴핑 / C7 코드 멜로디
+const DICT_TASK = CHORD_TASKS.find(t => t.id === "chord-dictionary");
+const VOICING_TASKS = [
+  { id: "voicing-switch", name: "보이싱 바꿔 치기 · Voicing Switch", type: "play", unit: { kind: "mission", size: 1, label: "보이싱 묶음 전부 한 바퀴씩 = 1회" } },
+  { id: "position-lock", name: "포지션 고정 미션 · Position Lock", type: "play", unit: { kind: "mission", size: 1, label: "진행 한 바퀴 = 1회" } },
+  { id: "top-note", name: "맨 위 음 이어가기 · Top-Note Line", type: "play", unit: { kind: "mission", size: 1, label: "진행 한 바퀴 = 1회" } },
+  { id: "situation-card", name: "상황 카드 · Situation Cards", type: "play", unit: { kind: "mission", size: 1, label: "카드 5장 = 1회" } },
+  DICT_TASK
+];
+const COMP_TASKS = [
   { id: "genre-comping", name: "장르별 컴핑 · Genre Comping", type: "play", unit: { kind: "mission", size: 1, label: "진행 2바퀴 = 1회" } },
-  { id: "chord-melody", name: "코드 멜로디 · Chord Melody", type: "play", unit: { kind: "mission", size: 1, label: "곡 끝까지 따라 치기 = 1회" } },
-  CHORD_TASKS.find(t => t.id === "chord-dictionary")
+  DICT_TASK
+];
+const MELODY_TASKS = [
+  { id: "chord-melody", name: "코드 멜로디 · Chord Melody", type: "play", unit: { kind: "mission", size: 1, label: "곡 끝까지 따라 치기 = 1회" } }
 ];
 
 export const MODULES = [
@@ -140,7 +151,9 @@ export const MODULES = [
       { id: "c2", name: "C2 바레·확장 코드", desc: "바레·이동형 코드, 디미니시드·어그먼티드·서스펜디드, 트라이어드 전위, 현 그룹별 트라이어드·트라이어드 매핑, CAGED, 7th 코드", tasks: CHORD_TASKS },
       { id: "c3", name: "C3 재즈 보이싱", desc: "7th 코드 전위, Shell Voicing, Drop 2·Drop 3, 9th·11th·13th 텐션", tasks: CHORD_TASKS },
       { id: "c4", name: "C4 응용 보이싱", desc: "대리 코드, 슬래시 코드, Open·Quartal Voicing", tasks: CHORD_TASKS },
-      { id: "c5", name: "C5 반주·코드 멜로디", desc: "보이스 리딩(Play Session), 장르별 컴핑, 코드 멜로디", tasks: PLAY_TASKS }
+      { id: "c5", name: "C5 보이싱 선택", desc: "같은 진행을 여러 보이싱으로 바꿔 치기, 포지션 고정, 맨 위 음 이어가기, 상황 카드", tasks: VOICING_TASKS },
+      { id: "c6", name: "C6 장르별 컴핑", desc: "장르별 백킹 묶음(진행·리듬) 위 컴핑 패턴", tasks: COMP_TASKS },
+      { id: "c7", name: "C7 코드 멜로디", desc: "저작권이 끝난 멜로디 4곡 × 3레벨(트라이어드 / 경과 코드 / 텐션)", tasks: MELODY_TASKS }
     ]
   },
   {
@@ -179,7 +192,7 @@ export const MODULES = [
       { id: "pb", name: "S1 Pentatonic & Blues", desc: "메이저·마이너 펜타토닉, 블루스 스케일", tasks: scaleTasks() },
       { id: "mm", name: "S2 Major & Minor Family", desc: "메이저, 내추럴·하모닉·멜로딕 마이너", tasks: scaleTasks() },
       { id: "md", name: "S3 Modes", desc: "7개 모드, 시작음 기준 7개 포지션", tasks: scaleTasks({ modes: true }) },
-      { id: "ct", name: "S4 Chord Tones", desc: "코드톤(아르페지오)과 스케일의 관계", tasks: scaleTasks({ apply: false }) }
+      { id: "ct", name: "S4 Chord Tones", desc: "코드톤(아르페지오)과 스케일의 관계, 반주 위 코드톤 연습", tasks: scaleTasks({ chordTones: true }) }
     ]
   },
   {
@@ -270,7 +283,8 @@ export function taskName(moduleId, levelId, taskId) {
   if (t) return t.name;
   if (moduleId === "scales" && LEGACY_SCALE_TASKS[taskId]) return `${LEGACY_SCALE_TASKS[taskId]} (이전 구성)`;
   if (moduleId === "rhythm" && LEGACY_RHYTHM.tasks[taskId]) return LEGACY_RHYTHM.tasks[taskId];
-  if (moduleId === "scales") { for (const lv of findModule("scales").levels) { const x = lv.tasks.find(t => t.id === taskId); if (x) return x.name; } }
+  if (moduleId === "chords" && taskId === "play-session" && levelId === "c5") return "Play Session (이전 C5 · 보이스 리딩)";
+  if (moduleId === "scales" || moduleId === "chords") { for (const lv of findModule(moduleId).levels) { const x = lv.tasks.find(t => t.id === taskId); if (x) return x.name; } }
   return taskId;
 }
 
@@ -292,7 +306,9 @@ const LEVEL_TOPICS = {
   "chords/c2": tp([["barre", "바레·이동형 코드"], ["dim-aug-sus", "디미니시드·어그먼티드·서스펜디드"], ["triad-inversion", "트라이어드 전위"], ["string-set-triad", "현 그룹별 트라이어드"], ["caged", "CAGED"], ["seventh", "7th 코드"]]),
   "chords/c3": tp([["seventh-inversion", "7th 코드 전위"], ["shell", "Shell Voicing"], ["drop2", "Drop 2"], ["drop3", "Drop 3"], ["tension", "텐션(9·11·13)"]]),
   "chords/c4": tp([["substitute", "대리 코드"], ["slash", "슬래시 코드"], ["open-voicing", "Open Voicing"], ["quartal", "Quartal Voicing"]]),
-  "chords/c5": tp([["voice-leading", "보이스 리딩"]]),
+  "chords/c5": tp([]),
+  "chords/c6": tp([]),
+  "chords/c7": tp([]),
   ...Object.fromEntries(LICK_LEVELS.map(l => [`licks/${l.id}`, tp(l.subs)])),
   "scales/pb": tp([["minor-penta", "마이너 펜타토닉"], ["major-penta", "메이저 펜타토닉"], ["blues", "블루스 스케일"]]),
   "scales/mm": tp([["major", "메이저"], ["natural-minor", "내추럴 마이너"], ["harmonic-minor", "하모닉 마이너"], ["melodic-minor", "멜로딕 마이너"]]),
@@ -307,11 +323,12 @@ const LEVEL_TOPICS = {
 const TASK_TOPICS = {
   "licks/basic/lick-one": [],
   ...Object.fromEntries(LICK_GENRES.map(([id]) => [`licks/g-${id}/lick-one`, []])),
-  "scales/pb/chord-scale": tp([["blues-minor", "12마디 블루스 · 마이너 펜타 유지"], ["blues-chord", "12마디 블루스 · 코드마다 메이저 펜타"], ["minor-blues", "마이너 블루스"], ["pop-major", "팝 I–V–vi–IV"]]),
-  "scales/mm/chord-scale": tp([["major251", "메이저 ii–V–I"], ["1625", "I–vi–ii–V"], ["minor251", "마이너 ii–V–i(내추럴↔하모닉)"], ["minor-blues-nm", "마이너 블루스"]]),
-  "scales/md/chord-scale": tp([["251-modes", "ii–V–I 모드 전환"], ["1625-modes", "I–vi–ii–V 모드 전환"], ["dorian-vamp", "도리안 뱀프"], ["mixo-vamp", "믹솔리디안 뱀프"]]),
-  "chords/c5/genre-comping": tp([["blues-shuffle", "블루스 셔플"], ["rock-8", "록 8비트"], ["funk-16", "펑크 16비트"], ["jazz-charleston", "재즈 스윙(찰스턴)"], ["jazz-4", "재즈 포 투 더 바"], ["bossa", "보사노바"], ["reggae", "레게 스캥크"], ["pop-strum", "팝 스트럼"]]),
-  "chords/c5/chord-melody": tp([["ode-to-joy", "환희의 송가"], ["twinkle", "반짝반짝 작은 별"], ["jingle-bells", "징글벨 후렴"], ["frere-jacques", "프레르 자크"]]),
+  "chords/c5/voicing-switch": tp([["major251", "메이저 ii–V–I"], ["1625", "I–vi–ii–V"], ["minor251", "마이너 ii–V–i"], ["rnb-1-4", "Imaj7–IVmaj7"], ["pop", "팝 I–V–vi–IV"], ["pop-6415", "팝 vi–IV–I–V"], ["blues12", "12마디 블루스"]]),
+  "chords/c5/position-lock": tp([["major251", "메이저 ii–V–I"], ["1625", "I–vi–ii–V"], ["minor251", "마이너 ii–V–i"], ["rnb-1-4", "Imaj7–IVmaj7"], ["pop", "팝 I–V–vi–IV"], ["pop-6415", "팝 vi–IV–I–V"], ["blues12", "12마디 블루스"]]),
+  "chords/c5/top-note": tp([["major251", "메이저 ii–V–I"], ["1625", "I–vi–ii–V"], ["minor251", "마이너 ii–V–i"], ["rnb-1-4", "Imaj7–IVmaj7"], ["pop", "팝 I–V–vi–IV"], ["pop-6415", "팝 vi–IV–I–V"], ["blues12", "12마디 블루스"]]),
+  "chords/c5/situation-card": tp([]),
+  "chords/c6/genre-comping": tp([["blues-shuffle", "블루스 · 셔플"], ["ns-laidback", "네오소울 · 레이드백"], ["rnb-groove", "R&B · 그루브"], ["pop-strum", "팝 · 스트럼"], ["pop-ballad", "팝 · 발라드"], ["reggae", "팝 · 레게 스캥크"], ["funk-16", "펑크 · 16비트"], ["funk-chop", "펑크 · 한 코드 촙"], ["rock-8", "록 · 8비트"], ["rock-minor-8", "록 · 마이너 8비트"], ["metal-gallop", "메탈 · 갤럽"], ["jazz-charleston", "재즈 · 스윙(찰스턴)"], ["jazz-4", "재즈 · 포 투 더 바"], ["bossa", "재즈 · 보사노바"]]),
+  "chords/c7/chord-melody": tp([["twinkle", "반짝반짝 작은 별"], ["airplane", "떴다 떴다 비행기"], ["ode-to-joy", "환희의 송가"], ["jingle-bells", "징글벨 후렴"]]),
   "rhythm/r2/comping": tp([["chord-rhythm", "코드 리듬"], ["cutting", "커팅"], ["mute", "뮤트"], ["syncopation", "싱코페이션"]]),
   "rhythm/r2/fingerstyle": tp([["arpeggio", "아르페지오"], ["bass-chord", "베이스+코드(트래비스)"]]),
   "rhythm/r2/percussive": tp([["body-hit", "바디 타격"], ["string-hit", "스트링 히트(슬랩)"], ["palm-mute", "팜뮤트"]]),

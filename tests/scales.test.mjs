@@ -179,18 +179,34 @@ test("Block Transition: 모든 스케일·키·모양에서 경로 생성, 슬�
 });
 
 
-test("코드 전환하며 익히기: 진행·스케일 매핑", async () => {
+test("반주와 함께 치기: 스케일별 대표 반주·코드톤 매핑(v2.12.0)", async () => {
   const C = await import("../js/modules/scales/chordscale-core.js");
-  for (const lv of ["pb", "mm", "md"]) for (const id of Object.keys(C.CS_PROGS[lv])) for (const key of [0, 9, 7]) {
-    const p = C.chordScalePlan(lv, id, key);
-    for (const b of p.bars) {
-      assert.ok(S.SCALES[b.scaleId], `${lv} ${id} ${b.scaleId}`);
-      // 코드 근음은 쓰는 스케일 안에 있어야 함
-      const pcs = S.scalePcs(b.scaleRoot, b.scaleId);
-      // 펜타(5음)는 IV·♭VI 근음이 없을 수 있음(코드톤 착지로 연습) → 7음 스케일만 검사
-      if (lv !== "pb") assert.ok(pcs.includes(b.rootPc), `${lv} ${id} ${key} ${b.name} 근음`);
+  const B = await import("../js/audio/backing.js");
+  const G = await import("../js/data/backing-genres.js");
+  const inGenre = new Set(G.BACKING_GENRES.flatMap(g => g.progs.map(p => `${p}:`)));
+  void inGenre;
+  const SC = ["minor-penta", "major-penta", "blues", "major", "natural-minor", "harmonic-minor", "melodic-minor", "ionian", "dorian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian"];
+  const CTS = ["maj", "min", "maj7", "dom7", "m7", "m7b5"];
+  for (const sc of [...SC, ...CTS]) {
+    const list = C.entriesFor([sc]);
+    assert.ok(list.length >= 1 && list.length <= 3, `${sc} 반주 ${list.length}개`);
+    for (const e of list) {
+      assert.ok(B.PROGRESSIONS[e.prog] && B.STYLES[e.style], `${sc} ${e.prog} ${e.style}`);
+      // 장르 묶음 안의 진행·리듬 조합
+      assert.ok(G.BACKING_GENRES.some(g => g.progs.includes(e.prog) && g.styles.includes(e.style)), `${sc} ${e.prog}+${e.style} 장르 묶음 밖`);
+      for (const key of [0, 9, 7]) {
+        const p = C.chordScalePlan(e, key);
+        for (const b of p.bars) {
+          assert.ok(S.SCALES[b.scaleId], `${sc} ${b.scaleId}`);
+          const pcs = S.scalePcs(b.scaleRoot, b.scaleId);
+          // 7음 스케일·코드톤은 코드 근음을 포함해야 함(펜타·블루스는 코드톤 착지로 연습)
+          if (!["minor-penta", "major-penta", "blues"].includes(sc)) assert.ok(pcs.includes(b.rootPc), `${sc} ${e.prog} ${key} ${b.name} 근음`);
+          // 코드톤 과제: 코드 구성음과 정확히 같음
+          if (CTS.includes(sc)) assert.deepEqual([...b.tones].sort(), [...new Set(pcs)].sort(), `${sc} ${b.name} 코드톤`);
+        }
+      }
     }
   }
-  const m = C.chordScalePlan("md", "251-modes", 0);
+  const m = C.chordScalePlan(C.entriesFor(["ionian"])[1], 0);
   assert.deepEqual(m.bars.map(b => `${b.name}:${b.scaleId}`), ["Dm7:dorian", "G7:mixolydian", "Cmaj7:ionian", "Cmaj7:ionian"]);
 });

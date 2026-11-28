@@ -46,6 +46,17 @@ export function mountSegPlayer(container, api, opts) {
   let built = opts.build(st.params);
   let plan = buildSlots(built.segments, perBeat, hint);
   let playing = false, startSlot = 0, cur = null, half = null, kShift = 0;
+  // 연주 평가: 순서대로 치다 틀린 자리(쳐야 했던 음)를 지판에 빨갛게. 구간이 바뀌면 지움
+  let missSeg = null;
+  const miss = new Set();
+  const offMiss = api.eval && api.eval.onMiss ? api.eval.onMiss(x => {
+    const si = cur && cur.slot ? cur.slot.seg : null;
+    const sg = si != null ? built.segments[si] : null;
+    const n = sg && sg.notes[x.idx];
+    if (!n) return;
+    if (missSeg !== `${st.cycleNo}:${si}`) { miss.clear(); missSeg = `${st.cycleNo}:${si}`; }
+    miss.add(`${n.s}-${n.f}`); draw();
+  }) : null;
 
   container.innerHTML = `
     <div class="nf sb sp">
@@ -89,6 +100,12 @@ export function mountSegPlayer(container, api, opts) {
     if (showAll) marks = sg.shape.map(n => ({ s: n.s, f: n.f, label: n.label, kind: act && act.s === n.s && act.f === n.f ? "active" : changed.has(`${n.s}-${n.f}`) ? "changed" : n.root ? "root" : "note" }));
     else if (hint === "root") marks = sg.shape.filter(n => n.root).map(n => ({ s: n.s, f: n.f, label: n.label, kind: "root" }));
     else marks = [];
+    // 틀린 자리: 같은 구간을 치는 동안 빨간 점(정답 위치)
+    if (missSeg === `${st.cycleNo}:${si}` && miss.size) {
+      const shapeOf = new Map(sg.shape.map(n => [`${n.s}-${n.f}`, n]));
+      marks = marks.filter(m => !miss.has(`${m.s}-${m.f}`) || (act && act.s === m.s && act.f === m.f));
+      for (const k of miss) { const n = shapeOf.get(k); if (n && !(act && `${act.s}-${act.f}` === k)) marks.push({ s: n.s, f: n.f, label: n.label, kind: "bad" }); }
+    }
     const view = hint === "hide" && !checking && sg.hideWide ? { from: 0, to: 15 } : { from: sg.from, to: sg.to };
     $("#spBoard").innerHTML = scaleBoardSvg(marks, view);
     // 안내 문구
@@ -172,7 +189,7 @@ export function mountSegPlayer(container, api, opts) {
   });
   const watch = setInterval(() => { if (playing && (!running() || !Metro.isMetronomeRunning())) stop(); else if (!playing) drawCap(-1); }, 200);
   draw(); drawCap(-1);
-  return () => { clearInterval(watch); clearTimeout(half); if (playing) Metro.stopMetronome(); playing = false; Metro.onMetronomeBeat(null); };
+  return () => { clearInterval(watch); clearTimeout(half); if (offMiss) offMiss(); if (playing) Metro.stopMetronome(); playing = false; Metro.onMetronomeBeat(null); };
 }
 
 export function clearStore(key) { makeStore(key).clear(); }

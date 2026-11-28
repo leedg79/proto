@@ -13,6 +13,8 @@ import { getSetting, setSetting } from "../../core/storage.js";
 import { esc, segHtml, bindPicker, readSel, makeStore } from "../scales/common.js";
 import { followTarget, midiAt } from "../../eval/targets.js";
 import { KEY_LIST } from "../../theory/scales.js";
+import { applyMarks, scoreRef } from "../../render/marks.js";
+import { noteName as evNoteName } from "../../eval/eval-core.js";
 
 const store = makeStore("fretlab:lk1one");
 export const clearFinder = () => store.clear();
@@ -132,11 +134,14 @@ function mountOne(container, api, switchTo, show) {
   const lickKeys = r.notes;
   let from = Math.max(0, r.lo - 1); if (from <= 1) from = 0;
   const to = Math.max(from + 5, r.hi + 1);
+  // 박자 맞춰 치기 판정: 마디가 끝날 때 그 마디에서 틀리거나 놓친 음을 악보에 빨갛게(다음 바퀴가 시작되면 지움)
+  const marks = new Map();
   function paint(active) {
     paintScore($("#l1Score"), lick, active);
+    applyMarks($("#l1Score"), marks);
     const nowSet = active >= 0 && r.events[active] ? new Set(r.events[active].notes.map(n => `${n.s}-${n.f}`)) : new Set();
-    const marks = [...new Map(lickKeys.map(n => [`${n.s}-${n.f}`, n])).values()].map(n => ({ s: n.s, f: n.f, label: n.deg, kind: nowSet.has(`${n.s}-${n.f}`) ? "active" : n.deg === "R" ? "root" : "note" }));
-    $("#l1Board").innerHTML = scaleBoardSvg(marks, { from, to });
+    const bmarks = [...new Map(lickKeys.map(n => [`${n.s}-${n.f}`, n])).values()].map(n => ({ s: n.s, f: n.f, label: n.deg, kind: nowSet.has(`${n.s}-${n.f}`) ? "active" : n.deg === "R" ? "root" : "note" }));
+    $("#l1Board").innerHTML = scaleBoardSvg(bmarks, { from, to });
   }
   function drawProg() {
     $("#l1Prog").textContent = mode === "solo"
@@ -213,10 +218,21 @@ function mountOne(container, api, switchTo, show) {
     const promptAt = Math.min(startAt - 0.15, Math.max(startAt - 2 * spb, prevEnd != null ? prevEnd + 0.75 : 0));
     later(() => {
       if (!playing || !scoring()) return;
-      ev.prompt(followTarget(label));
-      r.events.forEach((e, i) => { if (!e.rest) ev.expect(`${i + 1}번째 음`, startAt + beatAt(r, e.at) * spb, { midis: eventMidis(e) }); });
+      ev.prompt({ ...followTarget(label), ref: scoreRef(`lick:${lick.id}:${st.key}`, `릭 ${lick.id} · ${r.title}`, r.events, { chords: r.chords, ticks: r.ticks, flats: [5, 10, 3, 8, 1, 6].includes(r.key) }) });
+      r.events.forEach((e, i) => { if (!e.rest) ev.expect(`${Math.floor(e.at / 48) + 1}마디 ${Math.floor((e.at % 48) / 12) + 1}박 ${evNoteName(eventMidis(e)[0]).replace(/-?\d+$/, "")}`, startAt + beatAt(r, e.at) * spb, { midis: eventMidis(e), i }); });
     }, (promptAt - now) * 1000);
-    const endT = startAt + Math.ceil(r.ticks / 48) * 4 * spb;
+    const nBars = Math.ceil(r.ticks / 48);
+    const endT = startAt + nBars * 4 * spb;
+    // 새 바퀴가 시작되면 앞 바퀴 표시를 지움, 마디마다 끝나고 0.35초 뒤 그 마디 판정을 표시
+    later(() => { if (playing) { marks.clear(); paint(-1); } }, (startAt - now) * 1000);
+    for (let b = 0; b < nBars; b++) {
+      const t0 = startAt + b * 4 * spb - 0.15, t1 = startAt + (b + 1) * 4 * spb - 0.15;
+      later(() => {
+        if (!playing || !scoring()) return;
+        for (const x of ev.followPeek(t0, t1)) if (!x.ok && x.i != null) marks.set(x.i, 3);
+        applyMarks($("#l1Score"), marks);
+      }, (t1 + 0.15 - now) * 1000 + 350);
+    }
     later(() => {
       if (!playing) return;
       if (scoring()) ev.end();

@@ -26,6 +26,7 @@ import * as GenreComping from "./modules/chords/comping-view.js";
 import * as ChordScale from "./modules/scales/chordscale-view.js";
 import { LickMove, LickVary, LickBacking } from "./modules/licks/apply-view.js";
 import * as ChordMelody from "./modules/chords/melody-view.js";
+import { makeVoicingTask } from "./modules/chords/voicing-view.js";
 import { renderLickList } from "./modules/licks/list-view.js";
 import { renderLickEditor } from "./modules/licks/editor-view.js";
 import { loadMyLicks, mergeMyLicks } from "./modules/licks/my-licks.js";
@@ -41,8 +42,9 @@ import { unlockAudio, audioHealth, resetAudio, releaseAudio } from "./audio/cont
 import * as Ev from "./eval/evaluator.js";
 import { micLevel, isMicOpen } from "./audio/mic.js";
 import { summary as evalSummary, summaryText as evalText } from "./eval/eval-core.js";
+import { paintRef, heatLevels } from "./render/marks.js";
 
-const APP_VERSION = "2.11.0";
+const APP_VERSION = "2.12.0";
 
 // 구현된 과제의 연습 화면 (모듈/과제 → 화면 모듈)
 // 화면 모듈: settingsHtml, bindSettings, readSettings, mount, clearFinder
@@ -64,6 +66,10 @@ const CONTENT = {
   "licks/lick-vary": LickVary,
   "licks/lick-backing": LickBacking,
   "chords/chord-melody": ChordMelody,
+  "chords/voicing-switch": makeVoicingTask("switch"),
+  "chords/position-lock": makeVoicingTask("position"),
+  "chords/top-note": makeVoicingTask("topnote"),
+  "chords/situation-card": makeVoicingTask("situation"),
   "rhythm/strum-pattern": makePatternTask("strum"),
   "rhythm/rhythm-reading": RhythmReading,
   "rhythm/comping": makePatternTask("comp"),
@@ -554,7 +560,7 @@ function renderTask(modId, lvlId, taskId) {
 // 연주 평가를 붙일 수 있는 모듈(Notes ~ Technique)
 const EVAL_MODULES = ["notes", "chords", "rhythm", "scales", "licks", "technique"];
 // 마이크 판정이 없는 과제(v2.10.0: 코드 구성음 평가 삭제)
-const NO_EVAL = new Set(["chords/random-chord", "chords/bpm-chord", "chords/play-session", "chords/genre-comping"]);
+const NO_EVAL = new Set(["chords/random-chord", "chords/bpm-chord", "chords/play-session", "chords/genre-comping", "chords/voicing-switch", "chords/position-lock", "chords/top-note", "chords/situation-card"]);
 // 마이크(연주 평가) 기본 켬. 세션 화면 버튼으로 바꾼 값을 기억함
 const micWanted = s => {
   const o = (s && s.options) || {};
@@ -909,6 +915,18 @@ function renderSession() {
 }
 
 // ───────────── 종료 결과 ─────────────
+// 틀린 자리 누적: 악보를 다시 그려 자주 틀린 음일수록 진한 빨강
+const heatKeys = ev => Object.entries((ev && ev.heat) || {}).filter(([, h]) => h.ref && h.ref.kind === "score" && Object.keys(h.bad || {}).length).map(([k]) => k);
+function heatHtml(ev) {
+  const keys = heatKeys(ev);
+  if (!keys.length) return "";
+  return `<h4 style="margin:14px 0 0">악보에서 틀린 곳</h4>
+    <div class="heat-legend"><span><i style="background:#f07070"></i> 가끔</span><span><i style="background:#e53030"></i> 자주</span><span><i style="background:#d40000"></i> 거의 매번</span></div>
+    <div class="heat-list">${keys.map((k, n) => { const h = ev.heat[k]; return `<div class="heat-item"><h4>${esc(h.ref.title)} <small class="muted">${h.tries}번 중 틀린 음 ${Object.keys(h.bad).length}개</small></h4><div class="tab-wrap score-wrap" data-heat="${n}"></div></div>`; }).join("")}</div>`;
+}
+function paintHeat(root, ev) {
+  heatKeys(ev).forEach((k, n) => { const h = ev.heat[k]; const el = root.querySelector(`[data-heat="${n}"]`); try { paintRef(el, h.ref, heatLevels(h.bad, h.tries)); } catch (_) {} });
+}
 function evalHtml(r) {
   const sm = evalSummary(r.eval);
   if (!sm) return "";
@@ -921,7 +939,8 @@ function evalHtml(r) {
           <div class="stat"><div class="k">${sm.avgTimeMs != null ? "평균 수행시간" : "박자 오차 평균"}</div><div class="v">${sm.avgTimeMs != null ? (sm.avgTimeMs / 1000).toFixed(1) + "초" : sm.avgOffsetMs != null ? sm.avgOffsetMs + "ms" : "-"}</div></div>
           <div class="stat"><div class="k">실수</div><div class="v">${sm.mistakes}회</div></div>
         </div>
-        ${sm.top.length ? `<p class="muted small" style="margin:10px 0 0">자주 틀린 곳: ${sm.top.map(x => `${esc(x.label)} ${x.n}회`).join(", ")}</p>` : ""}
+        ${heatHtml(r.eval)}
+        ${sm.top.length && !heatKeys(r.eval).length ? `<p class="muted small" style="margin:10px 0 0">자주 틀린 곳: ${sm.top.map(x => `${esc(x.label)} ${x.n}회`).join(", ")}</p>` : ""}
         <details style="margin-top:8px"><summary class="small">문제별 기록 ${r.eval.log.length}건</summary>
           <ol class="eval-log small">${r.eval.log.map(x => `<li class="${x.ok ? "ok" : "bad"}">${esc(x.l)} · ${x.s}%${x.t != null ? ` · ${(x.t / 1000).toFixed(1)}초` : ""}${x.m.length ? ` · ${esc(x.m.join(", "))}` : ""}</li>`).join("")}</ol></details>
       </div>`;
@@ -947,6 +966,7 @@ function renderDone(id) {
         <button class="btn primary" type="button" id="again">같은 과제 다시</button>
         <button class="btn" type="button" id="toDay">오늘 학습일지</button>
       </div>`;
+    if (r.eval) paintHeat(view, r.eval);
     $("#again").onclick = () => go(`m/${r.module}/${r.level}/${r.task}`);
     $("#toDay").onclick = () => go(`journal/d/${r.date}`);
   });

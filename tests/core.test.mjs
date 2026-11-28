@@ -146,7 +146,7 @@ test("병합 계획 계산", () => {
 
 test("레벨·완료 단위 정의가 결정 사항과 일치", () => {
   const counts = Object.fromEntries(MODULES.map(m => [m.id, m.levels.length]));
-  assert.deepEqual(counts, { notes: 2, chords: 5, rhythm: 3, scales: 4, licks: 16, technique: 5, ear: 4 }); // Rhythm R3 Picking은 Technique로 옮김, 릭 = L1~L7 + 기본 릭 모음 + 장르 8개(v2.10.0)
+  assert.deepEqual(counts, { notes: 2, chords: 7, rhythm: 3, scales: 4, licks: 16, technique: 5, ear: 4 }); // Rhythm R3 Picking은 Technique로 옮김, 릭 = L1~L7 + 기본 릭 모음 + 장르 8개(v2.10.0)
   // Notes: 6현 전체가 먼저(N1, 아이디 n2), 무작위 3~4현이 다음(N2, 아이디 n1)
   assert.deepEqual(MODULES.find(m => m.id === "notes").levels.map(l => `${l.id}:${l.name}`), ["n2:N1 전체 6현", "n1:N2 무작위 3~4현"]);
   const notes = MODULES.find(m => m.id === "notes");
@@ -159,14 +159,19 @@ test("레벨·완료 단위 정의가 결정 사항과 일치", () => {
   const base = ["shape-learning", "shape-root", "start-note", "neck-transition"];
   assert.deepEqual(scales.levels[0].tasks.map(t => t.id), [...base, "chord-scale"]);
   assert.deepEqual(scales.levels[2].tasks.map(t => t.id), ["shape-learning", "shape-root", "start-note", "mode-switch", "neck-transition", "chord-scale"]);
-  assert.deepEqual(scales.levels[3].tasks.map(t => t.id), base);
+  assert.deepEqual(scales.levels[3].tasks.map(t => t.id), [...base, "chord-scale"]);   // v2.12.0 S4 반주와 함께 코드톤
   assert.ok(!scales.levels[0].tasks.at(-1).pending);
   // 이전 구성 기록은 이름 뒤에 (이전 구성)
   assert.equal(taskName("scales", "s2", "block-learning"), "Block Scale Learning (이전 구성)");
   assert.equal(levelName("scales", "s2"), "S2 (이전 구성)");
   assert.equal(taskName("scales", "s2", "root-cycle"), "근음 이동하며 익히기 · Root Cycle (이전 구성)");   // 근음 위치 익히기로 합침
   const chords = MODULES.find(m => m.id === "chords");
-  assert.deepEqual(chords.levels[4].tasks.map(t => t.id), ["play-session", "genre-comping", "chord-melody", "chord-dictionary"]);
+  // v2.12.0: C5 보이싱 선택 / C6 장르별 컴핑 / C7 코드 멜로디
+  assert.deepEqual(chords.levels.slice(4).map(l => l.name), ["C5 보이싱 선택", "C6 장르별 컴핑", "C7 코드 멜로디"]);
+  assert.deepEqual(chords.levels[4].tasks.map(t => t.id), ["voicing-switch", "position-lock", "top-note", "situation-card", "chord-dictionary"]);
+  assert.deepEqual(chords.levels[5].tasks.map(t => t.id), ["genre-comping", "chord-dictionary"]);
+  assert.deepEqual(chords.levels[6].tasks.map(t => t.id), ["chord-melody"]);
+  assert.equal(taskName("chords", "c5", "genre-comping"), "장르별 컴핑 · Genre Comping");   // 이전 기록도 이름이 보임
 });
 
 test("학습 주제: 목록·기록·일간 집계", async () => {
@@ -175,7 +180,7 @@ test("학습 주제: 목록·기록·일간 집계", async () => {
   assert.deepEqual(topicsFor("scales", "pb", "shape-root").map(t => t.id), ["minor-penta", "major-penta", "blues"]);
   assert.deepEqual(topicsFor("scales", "md", "mode-switch").map(t => t.id), ["ionian", "dorian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian"]);
   assert.equal(topicsFor("scales", "ct", "start-note").length, 6);
-  assert.equal(topicsFor("chords", "c5", "play-session")[0].name, "보이스 리딩");
+  assert.equal(topicsFor("chords", "c5", "voicing-switch")[0].name, "메이저 ii–V–I");
   assert.equal(topicsFor("rhythm", "r2", "fingerstyle").length, 2);
   assert.deepEqual(topicsFor("notes", "n1", "note-finder"), []);
   assert.deepEqual(topicsFor("chords", "c1", "chord-dictionary"), []);

@@ -105,6 +105,7 @@ export function makePatternTask(kind) {
     };
     const persist = () => store.save(s0.id, st);
     let p, events = [], chords, voicings, loopBars, counted = 0, bar = -1, playing = false, stepEls = null, lastOn = [];
+    const offRec = [];
 
     container.innerHTML = `
       <div class="nf rh">
@@ -209,6 +210,8 @@ export function makePatternTask(kind) {
 
     function onBar(b, loop) {
       bar = b;
+      // 이 마디를 다시 치기 시작하면 앞 바퀴의 빨간 칸을 지움
+      container.querySelectorAll(".rg-c.miss").forEach(x => { if (Math.floor(Number(x.dataset.i) / p.grid) === b % p.bars) x.classList.remove("miss"); });
       if (playing && st.mode !== "listen" && (loop > 0 || b > 0 || counted > 0)) {
         counted++;
         if (counted >= BARS_PER_UNIT) {
@@ -240,7 +243,7 @@ export function makePatternTask(kind) {
           barEvents: b => R.barEvents(p, b, vAt(b), vAt(b + 1)),
           onCount: left => { $("#rhState").textContent = `준비 ${left}`; },
           onBar, onStep,
-          onSchedule: (e, b, loop, t) => { if (st.mode !== "listen" && api.eval) api.eval.expect(beatLabel(e.at, b), t); }
+          onSchedule: (e, b, loop, t) => { if (st.mode !== "listen" && api.eval) api.eval.expect(beatLabel(e.at, b), t, { i: (b % p.bars) * p.grid + Math.round((e.at * p.grid) / 4) }); }
         });
         setRhythmLevel("guitar", MODE_LEVEL[st.mode]);
         playing = true; $("#rhPlay").textContent = "멈춤";
@@ -256,6 +259,11 @@ export function makePatternTask(kind) {
     function go(d) { stop(); st = { ...st, n: (st.n + d + st.order.length) % st.order.length }; persist(); load(); drawAll(); }
 
     $("#rhPlay").onclick = () => (isRhythmRunning() ? stop() : play());
+    // 연주 평가: 마디 판정이 나면 놓친 칸을 빨갛게
+    if (api.eval && api.eval.onRecord) offRec.push(api.eval.onRecord(r => {
+      if (!playing || r.kind !== "timing" || !r.bad) return;
+      for (const i of r.bad) { const c = container.querySelector(`.rg-c[data-i="${i}"]`); if (c) c.classList.add("miss"); }
+    }));
     $("#rhPrev").onclick = () => go(-1);
     $("#rhNextP").onclick = () => go(1);
     $("#rhMode").onclick = e => {
@@ -272,7 +280,7 @@ export function makePatternTask(kind) {
     });
     const watch = setInterval(() => { if (playing && (!running() || !isRhythmRunning())) stop(); }, 300);
     load(); drawAll(); persist();
-    return () => { clearInterval(watch); stopRhythm(); };
+    return () => { clearInterval(watch); offRec.forEach(f => f()); stopRhythm(); };
   }
 
   return { settingsHtml, bindSettings, readSettings, mount, clearFinder: () => store.clear() };

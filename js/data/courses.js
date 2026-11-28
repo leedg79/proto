@@ -8,7 +8,7 @@ export const STEPS = [
   { id: 2, name: "초보", goal: "트라이어드·펜타토닉 모양과 위치·첫 릭과 벤딩" },
   { id: 3, name: "초급", goal: "바레·7th 코드, 컴핑·핑거스타일, 블루스 반주 위 즉흥" },
   { id: 4, name: "중급", goal: "트라이어드·보이싱, 메이저 계열·모드, ii–V–I 릭, 청음 채보" },
-  { id: 5, name: "고급", goal: "텐션·대리 코드, 모드 전환, 보이스 리딩, 프레이즈 채보" }
+  { id: 5, name: "고급", goal: "텐션·대리 코드, 모드 전환, 보이싱 선택·코드 멜로디, 프레이즈 채보" }
 ];
 
 // 항목 만들기: I(모듈, 레벨, 과제, 주제[], 제목, 설명, 설정{})
@@ -46,7 +46,7 @@ export const COURSES = {
     I("rhythm", "r2", "comping", ["chord-rhythm", "cutting"], "코드 컴핑·커팅", "코드 리듬과 짧게 끊는 커팅"),
     I("rhythm", "r2", "fingerstyle", ["arpeggio"], "핑거스타일 아르페지오", "손가락으로 코드 펼치기"),
     I("scales", "pb", "neck-transition", ["minor-penta"], "펜타토닉 블록 이동", "블록 사이를 슬라이드로 넘어가기"),
-    I("scales", "pb", "chord-scale", ["blues-minor"], "12마디 블루스 위 펜타토닉", "반주 위에서 스케일 경로 연습"),
+    I("scales", "pb", "chord-scale", ["minor-penta"], "블루스·록 반주 위 마이너 펜타", "스케일별 대표 반주 위에서 코드톤 착지"),
     I("scales", "mm", "shape-learning", ["major", "natural-minor"], "메이저·내추럴 마이너 모양", "지판 보며 따라 치기"),
     I("licks", "l1", "lick-backing", ["minor-penta", "blues"], "블루스 릭 주고받기", "반주 위에서 릭을 듣고 따라 치기"),
     I("licks", "l2", "lick-learn", ["major", "natural-minor"], "메이저·마이너 릭", "TAB·악보 보고 따라 치기"),
@@ -59,11 +59,13 @@ export const COURSES = {
   4: [
     I("chords", "c2", "random-chord", ["triad-inversion", "string-set-triad", "caged", "dim-aug-sus"], "트라이어드 전위·CAGED", "현 그룹별 트라이어드와 CAGED"),
     I("chords", "c3", "random-chord", ["shell", "drop2"], "Shell·Drop 2 보이싱", "재즈 보이싱 기초"),
-    I("chords", "c5", "genre-comping", ["blues-shuffle", "funk-16", "bossa"], "장르별 컴핑", "블루스 셔플·펑크 16비트·보사노바"),
+    I("chords", "c6", "genre-comping", ["blues-shuffle", "funk-16", "bossa"], "장르별 컴핑", "블루스 셔플·펑크 16비트·보사노바"),
+    I("chords", "c5", "situation-card", [], "상황 카드", "연주 상황에 맞는 보이싱 고르기"),
     I("rhythm", "r1", "strum-pattern", ["genre"], "장르별 스트로크", "장르 리듬 패턴"),
     I("rhythm", "r2", "percussive", ["body-hit", "string-hit", "palm-mute"], "퍼커시브", "바디 타격·스트링 히트·팜뮤트"),
     I("rhythm", "r4", "phrase", ["riff", "syncopation"], "리프·싱코페이션 프레이즈", "단음 리듬 프레이즈", { "rhph.bpm": 80 }),
-    I("scales", "mm", "chord-scale", ["major251"], "메이저 ii–V–I 위 스케일", "진행 위에서 스케일 경로"),
+    I("scales", "mm", "chord-scale", ["major"], "반주 위 메이저 스케일", "팝·I–vi–ii–V·ii–V–I 반주 위에서"),
+    I("scales", "ct", "chord-scale", ["maj7", "dom7", "m7"], "반주 위 코드톤", "마디 코드의 코드톤으로 연주"),
     I("scales", "md", "shape-learning", ["dorian", "mixolydian"], "도리안·믹솔리디안 모양", "많이 쓰는 두 모드부터"),
     I("scales", "ct", "shape-learning", ["maj7", "dom7", "m7"], "7th 코드톤", "코드톤(아르페지오) 모양"),
     I("licks", "l1", "lick-vary", ["minor-penta", "blues"], "릭 변형", "리듬·음 바꾸기로 내 것 만들기"),
@@ -80,11 +82,13 @@ export const COURSES = {
   5: [
     I("chords", "c3", "random-chord", ["seventh-inversion", "drop3", "tension"], "7th 전위·Drop 3·텐션", "9·11·13 텐션 보이싱"),
     I("chords", "c4", "random-chord", ["substitute", "slash", "open-voicing", "quartal"], "대리·슬래시·Quartal", "응용 보이싱"),
-    I("chords", "c5", "play-session", ["voice-leading"], "보이스 리딩", "가까운 음으로 이어지는 코드 진행"),
-    I("chords", "c5", "chord-melody", [], "코드 멜로디", "멜로디와 코드를 함께"),
+    I("chords", "c5", "voicing-switch", ["major251", "1625"], "보이싱 바꿔 치기", "같은 진행을 셸·Drop 2·텐션으로"),
+    I("chords", "c5", "position-lock", ["major251"], "포지션 고정 미션", "정한 프렛 구간 안에서 진행 전체"),
+    I("chords", "c5", "top-note", ["1625"], "맨 위 음 이어가기", "맨 위 음이 조금만 움직이게"),
+    I("chords", "c7", "chord-melody", ["twinkle", "airplane"], "코드 멜로디", "레벨 1 트라이어드부터"),
     I("scales", "mm", "shape-learning", ["harmonic-minor", "melodic-minor"], "하모닉·멜로딕 마이너", "모양 익히기"),
     I("scales", "md", "mode-switch", ["dorian", "phrygian", "lydian", "mixolydian"], "모드 바꾸기", "같은 근음에서 모드 전환"),
-    I("scales", "md", "chord-scale", ["251-modes", "1625-modes"], "진행 위 모드 전환", "코드마다 모드 바꾸기"),
+    I("scales", "md", "chord-scale", ["ionian", "dorian", "mixolydian"], "진행 위 모드 전환", "코드마다 모드 바꾸기"),
     I("scales", "ct", "neck-transition", ["maj7", "dom7", "m7", "m7b5"], "코드톤 블록 이동", "지판 전체로 코드톤 잇기"),
     I("licks", "l4", "lick-backing", ["minor-251"], "마이너 ii–V–i 릭 주고받기", "♭9♭13·얼터드"),
     I("licks", "l5", "lick-learn", ["two-chord"], "두 코드 연결 릭", "코드톤으로 코드 넘어가기"),

@@ -57,7 +57,7 @@ export function feedNote(a, midi, t) {
       const fin = idx >= T.midis.length;
       return { a: { ...n, idx, ok: fin, doneT: fin ? t : null, finished: fin }, event: fin ? "ok" : "progress" };
     }
-    return { a: { ...n, wrong: [...n.wrong, `${a.idx + 1}번째 음(${pcName(want)} → ${pcName(midi)})`] }, event: "wrong" };
+    return { a: { ...n, wrong: [...n.wrong, `${a.idx + 1}번째 음(${pcName(want)} → ${pcName(midi)})`], badIdx: [...(n.badIdx || []), a.idx] }, event: "wrong" };
   }
   return { a: n, event: null };
 }
@@ -125,7 +125,7 @@ export function finishAttempt(a, t, { minNotes = 0 } = {}) {
     const n = T.midis.length;
     const score = n ? (a.idx / n) * (a.idx / Math.max(1, a.idx + a.wrong.length)) : 0;
     const miss = a.idx < n ? [`${a.idx + 1}번째 음부터 못 침`] : [];
-    return { ...base, ok: a.ok && a.wrong.length === 0, score, timeMs: a.firstT != null && a.lastT != null ? Math.round((a.lastT - a.firstT) * 1000) : null, mistakes: [...a.wrong, ...miss], matched: a.idx, total: n };
+    return { ...base, bad: [...new Set([...(a.badIdx || []), ...(a.idx < n ? Array.from({ length: n - a.idx }, (_, k) => a.idx + k) : [])])], ref: T.ref || null, ok: a.ok && a.wrong.length === 0, score, timeMs: a.firstT != null && a.lastT != null ? Math.round((a.lastT - a.firstT) * 1000) : null, mistakes: [...a.wrong, ...miss], matched: a.idx, total: n };
   }
   if (T.kind === "timing") {
     const { res, extras } = matchTiming(a.expected, a.onsets, T.window || 0.1);
@@ -133,34 +133,57 @@ export function finishAttempt(a, t, { minNotes = 0 } = {}) {
     const score = res.length ? hits.length / (res.length + extras) : 0;
     const meanMs = hits.length ? Math.round(hits.reduce((s, r) => s + Math.abs(r.dt), 0) / hits.length * 1000) : null;
     const missed = res.filter(r => r.dt == null).map(r => r.label || "박");
-    return { ...base, ok: res.length > 0 && hits.length === res.length && extras <= Math.max(1, Math.floor(res.length * 0.05)), score, timeMs: null, meanMs, mistakes: [...missed.map(m => `놓친 어택 ${m}`), ...(extras ? [`불필요한 어택 ${extras}회`] : [])], hits: hits.length, total: res.length };
+    const bad = res.filter(r => r.dt == null && r.i != null).map(r => r.i);
+    return { ...base, bad, ref: T.ref || null, ok: res.length > 0 && hits.length === res.length && extras <= Math.max(1, Math.floor(res.length * 0.05)), score, timeMs: null, meanMs, mistakes: [...missed.map(m => `놓친 어택 ${m}`), ...(extras ? [`불필요한 어택 ${extras}회`] : [])], hits: hits.length, total: res.length };
   }
   if (T.kind === "follow") return finishFollow(a, base, T);
   return { ...base, ok: false, score: 0, timeMs: null, mistakes: [] };
 }
 
 // 따라 치기: 음마다 박 근처(어택 −120ms ~ 음 높이 인식 지연 +260ms)에 맞는 음이 잡혔는지
-function finishFollow(a, base, T) {
-  const win = T.window || 0.12;
+// 음마다 판정 결과(마디 끝 표시·기록 공용): [{ ...기대음, ok, why: "ok"|"wrong"|"pitch"|"miss", heard }]
+export function followStatus(expected, notes, onsets, win = 0.12) {
   const usedN = new Set(), usedO = new Set();
-  const mistakes = [];
-  let good = 0, offSum = 0, offN = 0;
-  a.expected.forEach((e, k) => {
+  return expected.map((e, k) => {
     const pcs = (e.midis || []).map(mod);
-    const j = a.notes.findIndex((n, j) => !usedN.has(j) && n.t >= e.t - win && n.t <= e.t + 0.26 && (!pcs.length || pcs.includes(mod(n.midi))));
-    const oi = a.onsets.reduce((best, o, i) => (!usedO.has(i) && Math.abs(o - e.t) <= win && (best < 0 || Math.abs(o - e.t) < Math.abs(a.onsets[best] - e.t)) ? i : best), -1);
-    if (oi >= 0) { usedO.add(oi); offSum += Math.abs(a.onsets[oi] - e.t); offN++; }
-    if (j >= 0) { usedN.add(j); good++; return; }
-    const near = a.notes.find(n => n.t >= e.t - win && n.t <= e.t + 0.26);
-    const lab = e.label || `${k + 1}번째 음`;
-    mistakes.push(near ? `${lab} 다른 음(${pcName(near.midi)})` : oi >= 0 ? `${lab} 음 높이 불명` : `${lab} 놓침`);
+    const j = notes.findIndex((n, j) => !usedN.has(j) && n.t >= e.t - win && n.t <= e.t + 0.26 && (!pcs.length || pcs.includes(mod(n.midi))));
+    const oi = onsets.reduce((best, o, i) => (!usedO.has(i) && Math.abs(o - e.t) <= win && (best < 0 || Math.abs(o - e.t) < Math.abs(onsets[best] - e.t)) ? i : best), -1);
+    if (oi >= 0) usedO.add(oi);
+    const off = oi >= 0 ? Math.abs(onsets[oi] - e.t) : null;
+    if (j >= 0) { usedN.add(j); return { ...e, k, ok: true, why: "ok", off }; }
+    const near = notes.find(n => n.t >= e.t - win && n.t <= e.t + 0.26);
+    return { ...e, k, ok: false, why: near ? "wrong" : oi >= 0 ? "pitch" : "miss", heard: near ? near.midi : null, off };
   });
-  const n = a.expected.length;
-  return { ...base, ok: n > 0 && good === n, score: n ? good / n : 0, timeMs: null, meanMs: offN ? Math.round((offSum / offN) * 1000) : null, mistakes, hits: good, total: n };
+}
+function finishFollow(a, base, T) {
+  const st = followStatus(a.expected, a.notes, a.onsets, T.window || 0.12);
+  const mistakes = [];
+  let offSum = 0, offN = 0;
+  for (const x of st) {
+    if (x.off != null) { offSum += x.off; offN++; }
+    if (x.ok) continue;
+    const lab = x.label || `${x.k + 1}번째 음`;
+    mistakes.push(x.why === "wrong" ? `${lab} 다른 음(${pcName(x.heard)})` : x.why === "pitch" ? `${lab} 음 높이 불명` : `${lab} 놓침`);
+  }
+  const n = st.length, good = st.filter(x => x.ok).length;
+  const bad = st.filter(x => !x.ok && x.i != null).map(x => x.i);
+  return { ...base, ok: n > 0 && good === n, score: n ? good / n : 0, timeMs: null, meanMs: offN ? Math.round((offSum / offN) * 1000) : null, mistakes, hits: good, total: n, bad, ref: T.ref || null };
 }
 
 // ── 세션 누적 ──
-export function emptyEval() { return { attempts: 0, ok: 0, scoreSum: 0, timeSum: 0, timeN: 0, meanMsSum: 0, meanMsN: 0, mistakes: {}, log: [] }; }
+export function emptyEval() { return { attempts: 0, ok: 0, scoreSum: 0, timeSum: 0, timeN: 0, meanMsSum: 0, meanMsN: 0, mistakes: {}, log: [], heat: {} }; }
+// 틀린 자리 누적(종료 화면 악보·지판에 빨간 표시): ref = { key, kind:"score"|"board", title, ...그리기 자료 }
+export function addHeat(heat, r) {
+  if (!r.ref || !r.ref.key) return heat || {};
+  const h = { ...(heat || {}) };
+  const keys = Object.keys(h);
+  if (!h[r.ref.key] && keys.length >= 12) delete h[keys[0]];
+  const cur = h[r.ref.key] || { ref: r.ref, tries: 0, bad: {} };
+  const bad = { ...cur.bad };
+  for (const i of r.bad || []) bad[i] = (bad[i] || 0) + 1;
+  h[r.ref.key] = { ref: cur.ref, tries: cur.tries + 1, bad };
+  return h;
+}
 
 export function addRecord(ev, r) {
   const e = ev || emptyEval();
@@ -174,7 +197,7 @@ export function addRecord(ev, r) {
     attempts: e.attempts + 1, ok: e.ok + (r.ok ? 1 : 0), scoreSum: e.scoreSum + (r.score || 0),
     timeSum: e.timeSum + (r.timeMs ?? 0), timeN: e.timeN + (r.timeMs != null ? 1 : 0),
     meanMsSum: e.meanMsSum + (r.meanMs ?? 0), meanMsN: e.meanMsN + (r.meanMs != null ? 1 : 0),
-    mistakes, log
+    mistakes, log, heat: addHeat(e.heat, r)
   };
 }
 
