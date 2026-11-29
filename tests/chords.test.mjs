@@ -116,7 +116,7 @@ function seeded(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 10
 
 test("C1~C4 모든 학습 주제: 출제 가능, 정답 운지 1개 이상, 문구 생성", () => {
   const ids = ["c1", "c2", "c3", "c4"].flatMap(l => topicsFor("chords", l, "random-chord").map(t => t.id));
-  assert.equal(ids.length, 3 + 6 + 5 + 4);
+  assert.equal(ids.length, 3 + 8 + 5 + 4);   // v2.13.0 C2에 개방현 보이싱·dim7 대칭
   for (const id of ids) {
     assert.ok(P.RANDOM_TOPICS.includes(id), id);
     for (let seed = 1; seed <= 30; seed++) {
@@ -307,7 +307,7 @@ import { _SYSTEMS, _LEVEL_SYSTEMS } from "../js/modules/chords/dictionary-view.j
 
 test("사전: 레벨별 구성 시스템 × 가능한 코드 종류 × 근음 12개 → 묶음마다 운지", () => {
   assert.deepEqual(_LEVEL_SYSTEMS.c1, ["open", "triad", "power"]);
-  assert.equal(_LEVEL_SYSTEMS.c5.length, 17);
+  assert.equal(_LEVEL_SYSTEMS.c5.length, 19);
   for (const [sid, sys] of Object.entries(_SYSTEMS)) {
     const types = sys.types || ["maj"];
     for (const t of types) {
@@ -316,7 +316,7 @@ test("사전: 레벨별 구성 시스템 × 가능한 코드 종류 × 근음 12
         const groups = sys.groups(pc, t, "C");
         for (const g of groups) { assert.ok(g.list.length <= 8, `${sid} ${t}`); total += g.list.length; }
       }
-      if (sid === "open") assert.ok(total >= 1, sid + t); else assert.ok(total >= 12, `${sid} ${t} ${total}`);
+      if (sid === "open" || sid === "ringing") assert.ok(total >= 1, sid + t); else assert.ok(total >= 12, `${sid} ${t} ${total}`);
     }
   }
   // 하위 구분: Drop 2는 현 묶음 3개, 7th 전위는 4개, CAGED는 5폼

@@ -101,7 +101,18 @@ const OPEN_TABLE = [
   ["E", 4, "maj", "022100"], ["D", 2, "maj", "xx0232"],
   ["Am", 9, "m", "x02210"], ["Em", 4, "m", "022000"], ["Dm", 2, "m", "xx0231"],
   ["C7", 0, "7", "x32310"], ["A7", 9, "7", "x02020"], ["G7", 7, "7", "320001"], ["E7", 4, "7", "020100"], ["D7", 2, "7", "xx0212"], ["B7", 11, "7", "x21202"],
-  ["Am7", 9, "m7", "x02010"], ["Em7", 4, "m7", "020000"], ["Dm7", 2, "m7", "xx0211"]
+  ["Am7", 9, "m7", "x02010"], ["Em7", 4, "m7", "020000"], ["Dm7", 2, "m7", "xx0211"],
+  // v2.13.0 코드표 검토 반영: 오픈 maj7, add9(3음 있는 진짜 add9), sus, 7sus4
+  ["Cmaj7", 0, "maj7", "x32000"], ["Fmaj7", 5, "maj7", "xx3210"], ["Amaj7", 9, "maj7", "x02120"], ["Dmaj7", 2, "maj7", "xx0222"], ["Emaj7", 4, "maj7", "021100"], ["Gmaj7", 7, "maj7", "320002"],
+  ["Cadd9", 0, "add9", "x32033"], ["Gadd9", 7, "add9", "3x0203"], ["Eadd9", 4, "add9", "024100"], ["Aadd9", 9, "add9", "x02420"], ["Dadd9", 2, "add9", "x54030"], ["Fadd9", 5, "add9", "xx3213"],
+  ["Asus2", 9, "sus2", "x02200"], ["Dsus2", 2, "sus2", "xx0230"], ["Esus4", 4, "sus4", "022200"], ["Asus4", 9, "sus4", "x02230"], ["Dsus4", 2, "sus4", "xx0233"],
+  ["E7sus4", 4, "7sus4", "020200"], ["A7sus4", 9, "7sus4", "x02030"], ["D7sus4", 2, "7sus4", "xx0213"]
+];
+// 자주 쓰는 오픈 분수 코드(다이어토닉 베이스 라인): [이름, 코드 근음, 종류, 베이스, 운지]
+const OPEN_SLASH = [
+  ["C/E", 0, "maj", 4, "032010"], ["G/B", 7, "maj", 11, "x20003"], ["D/F#", 2, "maj", 6, "2x0232"], ["A/C#", 9, "maj", 1, "x42220"],
+  ["E/G#", 4, "maj", 8, "4x2100"], ["F/A", 5, "maj", 9, "x03211"], ["F/G", 5, "maj", 7, "3x3211"], ["C/D", 0, "maj", 2, "xx0010"],
+  ["D/E", 2, "maj", 4, "xx2232"], ["G/A", 7, "maj", 9, "x00033"], ["C/G", 0, "maj", 7, "332010"], ["Am/G", 9, "m", 7, "302210"], ["Am/C", 9, "m", 0, "x32210"]
 ];
 
 function parseShape(str) {
@@ -121,6 +132,58 @@ export function openVoicingsOf(rootPc, type) {
   return OPEN_TABLE.filter(r => r[1] === rootPc && r[2] === type)
     .map(r => build(parseShape(r[3]), rootPc, type, "오픈 코드", "개방 폼"));
 }
+export function openSlashOf(rootPc, type, bassPc) {
+  return OPEN_SLASH.filter(r => r[1] === rootPc && r[2] === type && r[3] === bassPc)
+    .map(r => build(parseShape(r[4]), rootPc, type, "슬래시 코드", "오픈 분수 코드"));
+}
+
+// ── 개방현 섞은 보이싱(v2.13.0): 4프렛 위 손가락 모양 + 코드음인 개방현을 함께 울림 ──
+// 조건: 누르는 프렛 폭 4프렛 안·손가락 4개, 개방현은 코드 구성음만, 맨 아래 음 = 근음, 3음 포함(파워·서스 제외), 개방현 1개 이상
+export function ringingVoicings(rootPc, type) {
+  const iv = CHORD_TYPES[type].intervals;
+  const pcs = new Set(iv.map(i => mod(rootPc + i)));
+  const needThird = !["5", "sus2", "sus4", "7sus4"].includes(type);
+  const third = mod(rootPc + iv[1]);
+  const out = [];
+  for (let pos = 4; pos <= 9; pos++) {
+    const opts = [6, 5, 4, 3, 2, 1].map(s => {
+      const o = [null];
+      if (pcs.has(OPEN_PC[s - 1])) o.push(0);
+      for (let f = pos; f <= pos + 3; f++) if (pcs.has(mod(TUNING[s - 1] + f))) o.push(f);
+      return o;
+    });
+    const walk = (i, acc) => {
+      if (i === 6) {
+        const frets = [null, null, null, null, null, null];
+        acc.forEach((f, k) => { frets[6 - k - 1] = f; });   // acc[0] = 6번 현
+        const played = acc.map((f, k) => ({ s: 6 - k, f })).filter(x => x.f != null);
+        if (played.length < 4) return;
+        const opens = played.filter(x => x.f === 0).length, fretted = played.filter(x => x.f > 0);
+        if (!opens || fretted.length < 2 || fretted.some(x => x.f < pos)) return;
+        if (Math.min(...fretted.map(x => x.f)) !== pos) return;
+        if (!isPlayable(frets, { template: true })) return;
+        // 맨 아래 음 = 근음. 모양: [개방 근음 베이스] + 이어진 손가락 줄 + 그 위쪽 개방현(실제로 많이 쓰는 형태)
+        const low = played[0];
+        if (mod(TUNING[low.s - 1] + low.f) !== rootPc) return;
+        const gaps = played[0].s - played[played.length - 1].s + 1 - played.length;
+        if (gaps > 0) return;
+        const seq = played.map(x => (x.f === 0 ? "o" : "f")).join("");
+        if (!/^o?f+o+$/.test(seq)) return;
+        if (Math.max(...fretted.map(x => x.f)) > 12) return;
+        const have = new Set(played.map(x => mod(TUNING[x.s - 1] + x.f)));
+        if (needThird && !have.has(third)) return;
+        if ([...pcs].some(p => !have.has(p) && p !== mod(rootPc + 7))) return;   // 5음만 빠질 수 있음
+        out.push(build(frets, rootPc, type, "개방현 보이싱", `${pos}프렛 + 개방현 ${opens}개`));
+        return;
+      }
+      for (const f of opts[i]) walk(i + 1, [...acc, f]);
+    };
+    walk(0, []);
+  }
+  // 개방현 많고 줄 많이 쓰는 순
+  return dedupe(out).sort((a, b) => b.notes.filter(n => n.f === 0).length - a.notes.filter(n => n.f === 0).length || b.notes.length - a.notes.length).slice(0, 6);
+}
+export const RINGING_TYPES = ["maj", "m", "7", "m7", "maj7", "add9", "sus2", "sus4", "5"];
 
 // ── 파워 코드: R-5-8, 근음 6·5번 현 ──
 export function powerVoicings(rootPc) {
@@ -150,8 +213,8 @@ export function closeTriads(rootPc, type, { sets = TRIAD_SETS, inversions = [0, 
 
 // ── 바레·이동형 (E폼·A폼) ──
 const BARRE = {
-  E: { root: 6, shapes: { maj: [0, 2, 2, 1, 0, 0], m: [0, 2, 2, 0, 0, 0], "7": [0, 2, 0, 1, 0, 0], m7: [0, 2, 0, 0, 0, 0], maj7: [0, null, 1, 1, 0, null], m7b5: [0, null, 0, 0, -1, null] } },
-  A: { root: 5, shapes: { maj: [null, 0, 2, 2, 2, 0], m: [null, 0, 2, 2, 1, 0], "7": [null, 0, 2, 0, 2, 0], m7: [null, 0, 2, 0, 1, 0], maj7: [null, 0, 2, 1, 2, 0], m7b5: [null, 0, 1, 0, 1, null] } }
+  E: { root: 6, shapes: { maj: [0, 2, 2, 1, 0, 0], m: [0, 2, 2, 0, 0, 0], "7": [0, 2, 0, 1, 0, 0], m7: [0, 2, 0, 0, 0, 0], maj7: [0, null, 1, 1, 0, null], m7b5: [0, null, 0, 0, -1, null], sus4: [0, 2, 2, 2, 0, 0], "7sus4": [0, 2, 0, 2, 0, 0] } },
+  A: { root: 5, shapes: { maj: [null, 0, 2, 2, 2, 0], m: [null, 0, 2, 2, 1, 0], "7": [null, 0, 2, 0, 2, 0], m7: [null, 0, 2, 0, 1, 0], maj7: [null, 0, 2, 1, 2, 0], m7b5: [null, 0, 1, 0, 1, null], sus4: [null, 0, 2, 2, 3, 0], "7sus4": [null, 0, 2, 0, 3, 0] } }
 };
 
 // template: 6번현→1번현 순서의 상대 프렛
@@ -338,6 +401,8 @@ export function allVoicings(rootPc, type) {
   const add = (name, list) => { if (list.length) groups.push({ name, list }); };
   if (type === "5") add("파워 코드", powerVoicings(rootPc));
   add("오픈 코드", openVoicingsOf(rootPc, type));
+  if (RINGING_TYPES.includes(type)) add("개방현 보이싱", ringingVoicings(rootPc, type));
+  if (type === "add9") add("바레·이동형", add9Voicings(rootPc));
   if (BARRE.E.shapes[type] || BARRE.A.shapes[type]) add("바레·이동형", barreVoicings(rootPc, type));
   if (type === "maj") add("CAGED", Object.keys(CAGED_FORMS).flatMap(f => cagedVoicings(rootPc, f)));
   if (CHORD_TYPES[type].intervals.length === 3) {
@@ -358,7 +423,7 @@ export function allVoicings(rootPc, type) {
 // 기준: 보이싱 종류의 일반적 사용 빈도 → 많이 쓰는 현 묶음 → 12프렛 이하 → 넓은 벌림·손가락 수 → 낮은 포지션
 const KIND_BASE = {
   "오픈 코드": 0, "바레·이동형": 1, "파워 코드": 1, "CAGED": 1, "Shell": 1.5, "Drop 2": 1.5, "텐션": 1.5,
-  "트라이어드": 2, "슬래시 코드": 2, "Drop 3": 2.5, "Open Voicing": 3, "Quartal": 3
+  "트라이어드": 2, "슬래시 코드": 2, "개방현 보이싱": 1.5, "Drop 3": 2.5, "Open Voicing": 3, "Quartal": 3
 };
 const sk = strings => [...strings].sort((a, b) => a - b).join("");
 const SET_PENALTY = {
@@ -408,4 +473,30 @@ export function rankVoicings(list, { limit = 8 } = {}) {
     if (out.length >= limit) break;
   }
   return out;
+}
+
+
+// add9 이동형(v2.13.0): 근음 6·5번 줄, 위 3줄에 3·5·9(폭 4프렛 안, 개방현 없음)
+export function add9Voicings(rootPc) {
+  const want = new Set([0, 4, 7, 2].map(i => mod(rootPc + i)));
+  const out = [];
+  for (const rs of [6, 5]) {
+    for (const r of [mod(rootPc - OPEN_PC[rs - 1]), mod(rootPc - OPEN_PC[rs - 1]) + 12]) {
+      if (r < 1 || r > 12) continue;
+      const strs = [rs - 1, rs - 2, rs - 3];
+      const walk = (i, acc) => {
+        if (i === 3) {
+          const frets = [null, null, null, null, null, null];
+          frets[rs - 1] = r; acc.forEach((f, k) => { frets[strs[k] - 1] = f; });
+          if (!isPlayable(frets)) return;
+          const have = new Set([rs, ...strs].map(st => mod(TUNING[st - 1] + frets[st - 1])));
+          if ([...want].every(p => have.has(p))) out.push(build(frets, rootPc, "add9", "바레·이동형", `근음 ${rs}번 현 이동형`));
+          return;
+        }
+        for (let f = Math.max(1, r - 3); f <= Math.min(MAX_FRET, r + 3); f++) walk(i + 1, [...acc, f]);
+      };
+      walk(0, []);
+    }
+  }
+  return dedupe(out);
 }

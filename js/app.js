@@ -27,6 +27,7 @@ import * as ChordScale from "./modules/scales/chordscale-view.js";
 import { LickMove, LickVary, LickBacking } from "./modules/licks/apply-view.js";
 import * as ChordMelody from "./modules/chords/melody-view.js";
 import { makeVoicingTask } from "./modules/chords/voicing-view.js";
+import * as KeyChart from "./modules/chords/keychart-view.js";
 import { renderLickList } from "./modules/licks/list-view.js";
 import { renderLickEditor } from "./modules/licks/editor-view.js";
 import { loadMyLicks, mergeMyLicks } from "./modules/licks/my-licks.js";
@@ -44,7 +45,7 @@ import { micLevel, isMicOpen } from "./audio/mic.js";
 import { summary as evalSummary, summaryText as evalText } from "./eval/eval-core.js";
 import { paintRef, heatLevels } from "./render/marks.js";
 
-const APP_VERSION = "2.12.1";
+const APP_VERSION = "2.13.0";
 
 // 구현된 과제의 연습 화면 (모듈/과제 → 화면 모듈)
 // 화면 모듈: settingsHtml, bindSettings, readSettings, mount, clearFinder
@@ -66,6 +67,7 @@ const CONTENT = {
   "licks/lick-vary": LickVary,
   "licks/lick-backing": LickBacking,
   "chords/chord-melody": ChordMelody,
+  "chords/key-chart": KeyChart,
   "chords/voicing-switch": makeVoicingTask("switch"),
   "chords/position-lock": makeVoicingTask("position"),
   "chords/top-note": makeVoicingTask("topnote"),
@@ -576,7 +578,7 @@ function renderTask(modId, lvlId, taskId) {
 // 연주 평가를 붙일 수 있는 모듈(Notes ~ Technique)
 const EVAL_MODULES = ["notes", "chords", "rhythm", "scales", "licks", "technique"];
 // 마이크 판정이 없는 과제(v2.10.0: 코드 구성음 평가 삭제)
-const NO_EVAL = new Set(["chords/random-chord", "chords/bpm-chord", "chords/play-session", "chords/genre-comping", "chords/voicing-switch", "chords/position-lock", "chords/top-note", "chords/situation-card"]);
+const NO_EVAL = new Set(["chords/random-chord", "chords/bpm-chord", "chords/play-session", "chords/genre-comping", "chords/key-chart", "chords/voicing-switch", "chords/position-lock", "chords/top-note", "chords/situation-card"]);
 // 마이크(연주 평가) 기본 켬. 세션 화면 버튼으로 바꾼 값을 기억함
 const micWanted = s => {
   const o = (s && s.options) || {};

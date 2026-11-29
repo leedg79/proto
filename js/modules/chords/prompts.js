@@ -13,11 +13,16 @@ const INV_TEXT = ["기본형(베이스 근음)", "1전위(베이스 3도)", "2�
 const MAKERS = {
   open: (root, rand, ctx) => {
     const c = ctx.openPick();
-    return { root: c.pc, rootLabel: c.name.replace(/m7|m|7/g, "").replace(/^([A-G])$/, "$1"), type: c.type };
+    return { root: c.pc, rootLabel: c.name.match(/^[A-G][#♯b♭]?/)[0], type: c.type };
   },
   triad: (root, rand) => ({ root, type: pick(["maj", "m"], rand) }),
   power: root => ({ root, type: "5" }),
-  barre: (root, rand) => ({ root, type: pick(["maj", "m", "7", "m7"], rand) }),
+  // 하이코드(6번 줄 근음 E폼·5번 줄 근음 A폼): M·m·7·m7·M7·sus4·7sus4
+  barre: (root, rand) => ({ root, type: pick(["maj", "m", "7", "m7", "maj7", "sus4", "7sus4"], rand) }),
+  // 개방현 섞은 보이싱(v2.13.0): 높은 포지션 모양 + 개방현 울림
+  ringing: (root, rand) => ({ root, type: pick(V.RINGING_TYPES, rand) }),
+  // dim7 대칭: 한 모양을 3프렛씩 옮겨도 같은 코드
+  "dim7-move": root => ({ root, type: "dim7" }),
   "dim-aug-sus": (root, rand) => ({ root, type: pick(["dim", "aug", "sus2", "sus4"], rand) }),
   "triad-inversion": (root, rand) => ({ root, type: pick(["maj", "m"], rand), inversion: pick([0, 1, 2], rand) }),
   "string-set-triad": (root, rand) => ({ root, type: pick(["maj", "m"], rand), set: pick(V.TRIAD_SETS, rand) }),
@@ -34,9 +39,10 @@ const MAKERS = {
     if (kind === "relMinor") return { root, type: "m", sub: kind, from: { root: mod(root + 3), type: "maj" } };
     return { root, type: "maj", sub: kind, from: { root: mod(root - 3), type: "m" } };
   },
+  // 분수 코드(v2.13.0): 키 안에서 실제로 쓰는 것만 — I/3, IV/5, IV/6, V/7 (베이스가 한 음씩 움직이는 진행용)
   slash: (root, rand) => {
-    const b = pick([4, 7, 10, 2], rand);
-    return { root, type: "maj", bass: mod(root + b), bassRel: b };
+    const [deg, rel, bassRel, roman] = pick([[1, 0, 4, "I/3"], [4, 5, 7, "IV/5"], [4, 5, 9, "IV/6"], [5, 7, 11, "V/7"]], rand);
+    return { root: mod(root + rel), type: "maj", bass: mod(root + bassRel), bassRel: mod(bassRel - rel), key: root, roman, deg };
   },
   "open-voicing": (root, rand) => ({ root, type: pick(["maj", "m"], rand) }),
   quartal: (root, rand) => ({ root, type: "maj", count: pick([3, 4], rand) })
@@ -52,6 +58,8 @@ export function answersOf(spec) {
     case "triad": case "dim-aug-sus": return V.closeTriads(root, type);
     case "power": return V.powerVoicings(root);
     case "barre": return V.barreVoicings(root, type);
+    case "ringing": return V.ringingVoicings(root, type);
+    case "dim7-move": return V.dropVoicings(root, "dim7", { drop: 2, sets: [[4, 3, 2, 1]] }).filter(v => Math.max(...v.notes.map(n => n.f)) <= 13);
     case "triad-inversion": return V.closeTriads(root, type, { inversions: [spec.inversion] });
     case "string-set-triad": return V.closeTriads(root, type, { sets: [spec.set] });
     case "caged": return V.cagedVoicings(root, spec.form);
@@ -64,7 +72,7 @@ export function answersOf(spec) {
     case "substitute": return spec.sub === "tritone"
       ? [...V.dropVoicings(root, "7", { drop: 2, inversions: [0] }), ...V.shellVoicings(root, "7")]
       : V.closeTriads(root, type);
-    case "slash": return V.slashVoicings(root, type, spec.bass);
+    case "slash": return [...V.openSlashOf(root, type, spec.bass), ...V.slashVoicings(root, type, spec.bass)];
     case "open-voicing": return V.spreadTriads(root, type);
     case "quartal": return V.quartalVoicings(root, spec.count);
     default: return [];
@@ -79,7 +87,12 @@ export function describe(spec) {
     case "open": return { ...base, title: name, sub: "오픈 코드" };
     case "triad": return { ...base, title: name, sub: "트라이어드 · 연속 3현 밀집 배치" };
     case "power": return { ...base, title: name, sub: "파워 코드 · 근음 6·5번 현" };
-    case "barre": return { ...base, title: name, sub: "바레·이동형 · E폼/A폼" };
+    case "barre": return { ...base, title: name, sub: "하이코드 · 6번 줄 근음(E폼) / 5번 줄 근음(A폼)" };
+    case "ringing": return { ...base, title: name, sub: "개방현 보이싱 · 4프렛 위 모양 + 개방현 울림" };
+    case "dim7-move": {
+      const names = [0, 3, 6, 9].map(i => rootName(mod(spec.root + i), () => 0.99) + "dim7");
+      return { ...base, title: name, sub: `dim7 대칭 · 같은 모양을 3프렛씩 옮겨도 같은 코드(${names.join(" = ")}) · 4곳에서 잡기` };
+    }
     case "dim-aug-sus": return { ...base, title: name, sub: `${CHORD_TYPES[spec.type].name} · 연속 3현` };
     case "triad-inversion": return { ...base, title: name, sub: `트라이어드 · ${INV_TEXT[spec.inversion]}` };
     case "string-set-triad": return { ...base, title: name, sub: `트라이어드 · ${setText(spec.set)}` };
@@ -95,7 +108,7 @@ export function describe(spec) {
       const q = { tritone: `${fromName}의 트라이톤 대리 코드`, relMinor: `${fromName}의 관계 단조 대리 코드`, relMajor: `${fromName}의 관계 장조 대리 코드` }[spec.sub];
       return { ...base, title: q, sub: "대리 코드 · 코드명을 떠올린 뒤 운지", question: true };
     }
-    case "slash": return { ...base, title: `${name}/${spec.bassLabel}`, answerName: `${name}/${spec.bassLabel}`, sub: "슬래시 코드 · 베이스 6·5번 현" };
+    case "slash": return { ...base, title: `${name}/${spec.bassLabel}`, answerName: `${name}/${spec.bassLabel}`, sub: spec.roman ? `분수 코드 · ${spec.keyLabel}키 ${spec.roman} · 베이스가 한 음씩 움직이는 진행에 씀` : "슬래시 코드 · 베이스 6·5번 현" };
     case "open-voicing": return { ...base, title: name, sub: "Open Voicing · 펼친 트라이어드" };
     case "quartal": {
       const names = [0, 5, 10, 15].slice(0, spec.count).map(i => rootName(mod(spec.root + i), () => 0.99));
@@ -113,6 +126,7 @@ export function makeSpec(topic, root, rand, ctx) {
     s.rootLabel = s.rootLabel && topic === "open" ? s.rootLabel : rootName(s.root, rand);
     if (s.from) s.fromLabel = rootName(s.from.root, rand);
     if (s.bass != null) s.bassLabel = rootName(s.bass, rand);
+    if (s.key != null) s.keyLabel = rootName(s.key, rand);
     if (answersOf(s).length) return s;
   }
   throw new Error("출제할 수 있는 운지가 없음: " + topic);

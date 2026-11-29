@@ -14,10 +14,12 @@ const rank = (list, n = 8) => V.rankVoicings(list, { limit: n });
 
 // 구성 시스템: 이름, 만들 수 있는 코드 종류, 결과 묶음(근음·종류 → [{ title, list }])
 const SYSTEMS = {
-  open: { name: "오픈 코드", types: ["maj", "m", "7", "m7"], groups: (r, t) => [{ title: "", list: V.openVoicingsOf(r, t) }] },
+  open: { name: "오픈 코드", types: ["maj", "m", "7", "m7", "maj7", "add9", "sus2", "sus4", "7sus4"], groups: (r, t) => [{ title: "", list: V.openVoicingsOf(r, t) }] },
+  ringing: { name: "개방현 보이싱", types: V.RINGING_TYPES, groups: (r, t) => [{ title: "", list: V.ringingVoicings(r, t) }] },
+  "dim7-move": { name: "dim7 대칭 이동", types: ["dim7"], groups: r => [{ title: "같은 모양을 3프렛씩", list: V.dropVoicings(r, "dim7", { drop: 2, sets: [[4, 3, 2, 1]] }).filter(v => Math.max(...v.notes.map(n => n.f)) <= 13) }] },
   triad: { name: "트라이어드(밀집)", types: ["maj", "m"], groups: (r, t) => [{ title: "", list: rank(V.closeTriads(r, t)) }] },
   power: { name: "파워 코드", types: ["5"], groups: r => [{ title: "", list: V.powerVoicings(r) }] },
-  barre: { name: "바레·이동형", types: ["maj", "m", "7", "m7", "maj7", "m7b5"], groups: (r, t) => [{ title: "", list: V.barreVoicings(r, t) }] },
+  barre: { name: "바레·이동형(하이코드)", types: ["maj", "m", "7", "m7", "maj7", "m7b5", "sus4", "7sus4"], groups: (r, t) => [{ title: "", list: V.barreVoicings(r, t) }] },
   "dim-aug-sus": { name: "디미니시드·어그먼티드·서스펜디드", types: ["dim", "aug", "sus2", "sus4"], groups: (r, t) => [{ title: "", list: rank(V.closeTriads(r, t)) }] },
   "triad-inversion": { name: "트라이어드 전위", types: ["maj", "m", "dim", "aug", "sus2", "sus4"], groups: (r, t) => [0, 1, 2].map(k => ({ title: INV[k], list: rank(V.closeTriads(r, t, { inversions: [k] }), 4) })) },
   "string-set-triad": { name: "현 그룹별 트라이어드", types: ["maj", "m", "dim", "aug", "sus2", "sus4"], groups: (r, t) => V.TRIAD_SETS.map(s => ({ title: setText(s), list: rank(V.closeTriads(r, t, { sets: [s] }), 3) })) },
@@ -28,7 +30,8 @@ const SYSTEMS = {
   drop2: { name: "Drop 2", types: SEVENTHS, groups: (r, t) => V.DROP2_SETS.map(s => ({ title: setText(s), list: rank(V.dropVoicings(r, t, { drop: 2, sets: [s] }), 4) })) },
   drop3: { name: "Drop 3", types: SEVENTHS, groups: (r, t) => V.DROP3_SETS.map(s => ({ title: setText(s), list: rank(V.dropVoicings(r, t, { drop: 3, sets: [s] }), 4) })) },
   tension: { name: "텐션", types: V.TENSION_TYPES, groups: (r, t) => [{ title: "", list: rank(V.tensionVoicings(r, t)) }] },
-  slash: { name: "슬래시 코드", types: ["maj", "m"], groups: (r, t, label) => [[CHORD_TYPES[t].intervals[1], "3도"], [7, "5도"], [10, "♭7"], [2, "2도"]].map(([iv, n]) => ({ title: `/${n} 베이스`, list: rank(V.slashVoicings(r, t, (r + iv) % 12), 3) })) },
+  // 분수 코드: 실제로 많이 쓰는 /3(C/E·G/B·D/F#) → /2(F/G·D/E) → /5 → /♭7 순, 오픈 분수 코드가 있으면 맨 앞
+  slash: { name: "분수(슬래시) 코드", types: ["maj", "m"], groups: (r, t, label) => [[CHORD_TYPES[t].intervals[1], "3도"], [2, "2도"], [7, "5도"], [10, "♭7"]].map(([iv, n]) => ({ title: `/${n} 베이스`, list: [...V.openSlashOf(r, t, (r + iv) % 12), ...rank(V.slashVoicings(r, t, (r + iv) % 12), 3)] })) },
   "open-voicing": { name: "Open Voicing", types: ["maj", "m"], groups: (r, t) => [{ title: "", list: rank(V.spreadTriads(r, t)) }] },
   quartal: { name: "Quartal(4도 쌓기)", types: null, groups: r => [3, 4].map(n => ({ title: `${n}음`, list: rank(V.quartalVoicings(r, n), 4) })) }
 };
@@ -36,7 +39,7 @@ const SYSTEMS = {
 // 레벨별 구성 시스템 (학습 주제 중 운지 모양에 해당하는 것)
 const LEVEL_SYSTEMS = {
   c1: ["open", "triad", "power"],
-  c2: ["barre", "dim-aug-sus", "triad-inversion", "string-set-triad", "caged", "seventh"],
+  c2: ["barre", "dim-aug-sus", "triad-inversion", "string-set-triad", "caged", "seventh", "ringing", "dim7-move"],
   c3: ["seventh-inversion", "shell", "drop2", "drop3", "tension"],
   c4: ["slash", "open-voicing", "quartal"]
 };

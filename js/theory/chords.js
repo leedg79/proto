@@ -10,6 +10,8 @@ export const CHORD_TYPES = {
   aug:   { name: "어그먼티드",    suffix: "aug",   intervals: [0, 4, 8] },
   sus2:  { name: "서스2",         suffix: "sus2",  intervals: [0, 2, 7] },
   sus4:  { name: "서스4",         suffix: "sus4",  intervals: [0, 5, 7] },
+  add9:  { name: "애드9",         suffix: "add9",  intervals: [0, 4, 7, 14] },
+  "7sus4": { name: "세븐서스4",   suffix: "7sus4", intervals: [0, 5, 7, 10] },
   "5":   { name: "파워 코드",     suffix: "5",     intervals: [0, 7] },
   maj7:  { name: "메이저7",       suffix: "maj7",  intervals: [0, 4, 7, 11] },
   "7":   { name: "도미넌트7",     suffix: "7",     intervals: [0, 4, 7, 10] },
@@ -24,7 +26,7 @@ export const CHORD_TYPES = {
 };
 
 // 화면 표시 순서 (숫자 이름 키가 앞으로 가는 자바스크립트 객체 순서 대신 사용)
-export const TYPE_ORDER = ["maj", "m", "5", "dim", "aug", "sus2", "sus4", "maj7", "7", "m7", "m7b5", "dim7", "maj9", "9", "m9", "m11", "13"];
+export const TYPE_ORDER = ["maj", "m", "5", "dim", "aug", "sus2", "sus4", "add9", "maj7", "7", "7sus4", "m7", "m7b5", "dim7", "maj9", "9", "m9", "m11", "13"];
 
 // 근음 표기: 코드에서 흔히 쓰는 이름 (C♯/D♭, F♯/G♭은 둘 다 씀)
 export const ROOT_NAMES = [["C"], ["C♯", "D♭"], ["D"], ["E♭"], ["E"], ["F"], ["F♯", "G♭"], ["G"], ["A♭"], ["A"], ["B♭"], ["B"]];

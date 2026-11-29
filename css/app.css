@@ -902,3 +902,14 @@ text.ev-bad1, text.ev-bad2, text.ev-bad3 { font-weight: 700; }
 .pc-chip { flex: 1; min-width: 0; height: 22px; min-height: 22px; padding: 0; border-radius: 99px; border: 2px solid var(--c); background: transparent; opacity: .38; cursor: pointer; }
 .pc-chip.on { background: var(--c); opacity: 1; }
 span.pc-chip { cursor: default; }
+/* v2.13.0 운지 쓰임새 꼬리표 */
+.use-tag { display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 99px; margin-left: 2px; vertical-align: 1px; }
+.use-pop { background: rgba(255, 143, 184, .18); color: #ff8fb8; }
+.use-jazz { background: rgba(120, 169, 255, .18); color: #78a9ff; }
+.use-both { background: rgba(166, 174, 196, .16); color: #a6aec4; }
+/* v2.13.0 키별 코드표 */
+.kc-table { display: grid; gap: 6px; margin-top: 10px; font-size: 13px; }
+.kc-row { display: grid; grid-template-columns: 58px repeat(7, minmax(0, 1fr)); gap: 3px; align-items: center; }
+.kc-row b { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.kc-c { background: var(--panel-2, #212C45); border-radius: 8px; padding: 3px 2px; text-align: center; font-size: 11.5px; line-height: 1.25; overflow-wrap: anywhere; min-height: 30px; }
+.kc-c small { display: block; font-size: 9.5px; color: var(--muted); }

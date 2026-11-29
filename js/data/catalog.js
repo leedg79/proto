@@ -50,6 +50,9 @@ const CHORD_TASKS = [
   { id: "play-session", name: "Play Session", type: "play", unit: UNIT.mission },
   { id: "chord-dictionary", name: "Chord Dictionary", type: "reference", unit: UNIT.none, reference: true }
 ];
+// v2.13.0: 키별 코드표(1~7도) — C1·C2에
+const KEY_CHART_TASK = { id: "key-chart", name: "키별 코드표 · Key Chords", type: "play", unit: { kind: "mission", size: 1, label: "고른 범위 한 바퀴 = 1회" } };
+const BASIC_CHORD_TASKS = [...CHORD_TASKS.slice(0, 3), KEY_CHART_TASK, CHORD_TASKS[3]];
 
 // Scales: 레벨 = 스케일 종류, 과제 = 숙련 단계(모양 → 근음 위치(무작위·4도·반음) → 시작음 → (모드 전환) → 블록 연결 → 화성 적용)
 // 구체적인 스케일은 학습 주제로 고름
@@ -147,8 +150,8 @@ export const MODULES = [
     sub: "코드 형태 · 보이싱 · 진행",
     stage: 3,
     levels: [
-      { id: "c1", name: "C1 기본 코드", desc: "오픈 코드, 메이저·마이너 트라이어드, 파워 코드", tasks: CHORD_TASKS },
-      { id: "c2", name: "C2 바레·확장 코드", desc: "바레·이동형 코드, 디미니시드·어그먼티드·서스펜디드, 트라이어드 전위, 현 그룹별 트라이어드·트라이어드 매핑, CAGED, 7th 코드", tasks: CHORD_TASKS },
+      { id: "c1", name: "C1 기본 코드", desc: "오픈 코드(maj7·add9·sus 포함), 메이저·마이너 트라이어드, 파워 코드, 키별 코드표", tasks: BASIC_CHORD_TASKS },
+      { id: "c2", name: "C2 바레·확장 코드", desc: "바레·이동형(하이코드, sus4·7sus4 포함), 디미니시드·어그먼티드·서스펜디드, 트라이어드 전위, 현 그룹별 트라이어드, CAGED, 7th 코드, 개방현 보이싱, dim7 대칭, 키별 코드표", tasks: BASIC_CHORD_TASKS },
       { id: "c3", name: "C3 재즈 보이싱", desc: "7th 코드 전위, Shell Voicing, Drop 2·Drop 3, 9th·11th·13th 텐션", tasks: CHORD_TASKS },
       { id: "c4", name: "C4 응용 보이싱", desc: "대리 코드, 슬래시 코드, Open·Quartal Voicing", tasks: CHORD_TASKS },
       { id: "c5", name: "C5 보이싱 선택", desc: "같은 진행을 여러 보이싱으로 바꿔 치기, 포지션 고정, 맨 위 음 이어가기, 상황 카드", tasks: VOICING_TASKS },
@@ -303,9 +306,9 @@ const LEVEL_TOPICS = {
   "technique/t4": tp([["palm-mute", "팜뮤트"], ["staccato", "스타카토"], ["legato", "레가토(해머·풀)"], ["slide", "슬라이드"]]),
   "technique/t5": tp([["etude", "응용 연습곡"]]),
   "chords/c1": tp([["open", "오픈 코드"], ["triad", "메이저·마이너 트라이어드"], ["power", "파워 코드"]]),
-  "chords/c2": tp([["barre", "바레·이동형 코드"], ["dim-aug-sus", "디미니시드·어그먼티드·서스펜디드"], ["triad-inversion", "트라이어드 전위"], ["string-set-triad", "현 그룹별 트라이어드"], ["caged", "CAGED"], ["seventh", "7th 코드"]]),
+  "chords/c2": tp([["barre", "바레·이동형 코드(하이코드)"], ["dim-aug-sus", "디미니시드·어그먼티드·서스펜디드"], ["triad-inversion", "트라이어드 전위"], ["string-set-triad", "현 그룹별 트라이어드"], ["caged", "CAGED"], ["seventh", "7th 코드"], ["ringing", "개방현 보이싱"], ["dim7-move", "dim7 대칭 이동"]]),
   "chords/c3": tp([["seventh-inversion", "7th 코드 전위"], ["shell", "Shell Voicing"], ["drop2", "Drop 2"], ["drop3", "Drop 3"], ["tension", "텐션(9·11·13)"]]),
-  "chords/c4": tp([["substitute", "대리 코드"], ["slash", "슬래시 코드"], ["open-voicing", "Open Voicing"], ["quartal", "Quartal Voicing"]]),
+  "chords/c4": tp([["substitute", "대리 코드"], ["slash", "분수(슬래시) 코드"], ["open-voicing", "Open Voicing"], ["quartal", "Quartal Voicing"]]),
   "chords/c5": tp([]),
   "chords/c6": tp([]),
   "chords/c7": tp([]),
@@ -323,6 +326,8 @@ const LEVEL_TOPICS = {
 const TASK_TOPICS = {
   "licks/basic/lick-one": [],
   ...Object.fromEntries(LICK_GENRES.map(([id]) => [`licks/g-${id}/lick-one`, []])),
+  "chords/c1/key-chart": tp([]),
+  "chords/c2/key-chart": tp([]),
   "chords/c5/voicing-switch": tp([["major251", "메이저 ii–V–I"], ["1625", "I–vi–ii–V"], ["minor251", "마이너 ii–V–i"], ["rnb-1-4", "Imaj7–IVmaj7"], ["pop", "팝 I–V–vi–IV"], ["pop-6415", "팝 vi–IV–I–V"], ["blues12", "12마디 블루스"]]),
   "chords/c5/position-lock": tp([["major251", "메이저 ii–V–I"], ["1625", "I–vi–ii–V"], ["minor251", "마이너 ii–V–i"], ["rnb-1-4", "Imaj7–IVmaj7"], ["pop", "팝 I–V–vi–IV"], ["pop-6415", "팝 vi–IV–I–V"], ["blues12", "12마디 블루스"]]),
   "chords/c5/top-note": tp([["major251", "메이저 ii–V–I"], ["1625", "I–vi–ii–V"], ["minor251", "마이너 ii–V–i"], ["rnb-1-4", "Imaj7–IVmaj7"], ["pop", "팝 I–V–vi–IV"], ["pop-6415", "팝 vi–IV–I–V"], ["blues12", "12마디 블루스"]]),

@@ -46,7 +46,11 @@ export function chordBoxSvg(v, { rows = 5 } = {}) {
   return o + "</svg>";
 }
 
+// 쓰임새 표시(v2.13.0): 보이싱 종류로 팝·록 / 재즈 / 공통 꼬리표
+const USE_POP = new Set(["오픈 코드", "바레·이동형", "파워 코드", "CAGED", "개방현 보이싱", "슬래시 코드"]);
+const USE_JAZZ = new Set(["Shell", "Drop 2", "Drop 3", "텐션", "Quartal", "Open Voicing"]);
+export const usageTag = v => (USE_POP.has(v.kind) ? "팝·록" : USE_JAZZ.has(v.kind) ? "재즈" : "공통");
 export function chordGrid(voicings) {
   return `<div class="chord-grid">${voicings.map(v => `
-    <figure class="chord-cell" data-midis="${v.notes.map(n => TUNING[n.s - 1] + n.f).sort((a, b) => a - b).join(",")}">${chordBoxSvg(v)}<figcaption>${esc(v.detail)}</figcaption></figure>`).join("")}</div>`;
+    <figure class="chord-cell" data-midis="${v.notes.map(n => TUNING[n.s - 1] + n.f).sort((a, b) => a - b).join(",")}">${chordBoxSvg(v)}<figcaption>${esc(v.detail)} <span class="use-tag use-${usageTag(v) === "재즈" ? "jazz" : usageTag(v) === "팝·록" ? "pop" : "both"}">${usageTag(v)}</span></figcaption></figure>`).join("")}</div>`;
 }

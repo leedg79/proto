@@ -44,13 +44,13 @@ const TIER = {
   open: "triad", triad: "triad", power: "power", barre: "triad", "dim-aug-sus": "triad", "triad-inversion": "triad",
   "string-set-triad": "triad", caged: "triad", slash: "triad", "open-voicing": "triad", quartal: "triad",
   seventh: "seventh", "seventh-inversion": "seventh", shell: "seventh", drop2: "seventh", drop3: "seventh",
-  substitute: "seventh", "voice-leading": "seventh", tension: "tension"
+  substitute: "seventh", "voice-leading": "seventh", tension: "tension", ringing: "triad", "dim7-move": "seventh"
 };
 // "common": 가장 자주 쓰는 운지 / "near": 앞 코드와 가장 가까운 운지
 const MODE = {
   open: "common", power: "common", barre: "common", seventh: "common", tension: "common", caged: "near",
   triad: "near", "dim-aug-sus": "near", "triad-inversion": "near", "string-set-triad": "near", "seventh-inversion": "near",
-  shell: "near", drop2: "near", drop3: "near", substitute: "near", "voice-leading": "near", slash: "near", "open-voicing": "near", quartal: "near"
+  shell: "near", drop2: "near", drop3: "near", substitute: "near", "voice-leading": "near", slash: "near", "open-voicing": "near", quartal: "near", ringing: "common", "dim7-move": "near"
 };
 export const PLAY_TOPICS = Object.keys(TIER);
 
