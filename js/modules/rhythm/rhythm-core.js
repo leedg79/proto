@@ -1,5 +1,5 @@
 // Rhythm 엔진 (순수 함수): 패턴 해석·검사, 손 방향, 소리 길이, 악보용 음표 나누기, 재생 이벤트, 리듬 읽기 문제 만들기
-import { STRUM_PATTERNS, COMP_PATTERNS, FINGER_PATTERNS, PERC_PATTERNS, CHORD_TABLE, CHORD_SETS, PHRASES } from "./rhythm-data.js";
+import { STRUM_PATTERNS, GENRE_PATTERNS, COMP_PATTERNS, FINGER_PATTERNS, PERC_PATTERNS, CHORD_TABLE, CHORD_SETS, PHRASES } from "./rhythm-data.js";
 import { parseToken } from "../licks/lick-core.js";
 import { chordName } from "../../audio/backing.js";
 import { TUNING } from "../../theory/notes.js";
@@ -10,6 +10,8 @@ export const U = 16;                       // 한 마디 = 16분음표 16칸(악
 export const TOPIC_NAMES = {
   "4beat": "4비트", "8beat": "8비트", "16beat": "16비트", accent: "악센트", mute: "뮤트(칙)", rest: "쉼표·끊어치기",
   syncopation: "싱코페이션", shuffle: "셔플", genre: "장르별",
+  one: "한 칸", two: "두 칸 조합", three: "세 칸 조합", rand: "박마다 무작위",
+  blues: "블루스", neosoul: "네오소울", rnb: "R&B", pop: "팝", funk: "펑크(Funk)", rock: "록", metal: "메탈", jazz: "재즈",
   "chord-rhythm": "코드 리듬", cutting: "커팅", "arpeggio": "아르페지오", "bass-chord": "베이스+코드",
   "body-hit": "바디 타격", "string-hit": "스트링 히트", "palm-mute": "팜뮤트",
   riff: "리프", "repeat-vary": "반복·변형", "chord-based": "코드 기반", "scale-based": "스케일 기반"
@@ -21,8 +23,31 @@ function build(kind, row) {
   return { id, kind, topic, name, grid, tokens, bars: tokens.length / grid, opts: opts || {}, tip };
 }
 
+// ── 리듬 기초(v2.14.0): 16분 한 박 4칸(1·e·&·a) 중 치는 칸 조합. 나머지 칸은 x(칙), 설정에서 허공으로 바꿀 수 있음
+const POS = ["1", "e", "&", "a"];
+const beatCells = set => [0, 1, 2, 3].map(j => (set.includes(j) ? (j % 2 ? "u" : "d") : "x")).join("");
+const combos = k => { const out = []; const rec = (st, acc) => { if (acc.length === k) { out.push(acc); return; } for (let j = st; j < 4; j++) rec(j + 1, [...acc, j]); }; rec(0, []); return out; };
+function basicRows() {
+  const rows = [];
+  for (const [topic, k] of [["one", 1], ["two", 2], ["three", 3]]) {
+    combos(k).forEach((set, n) => rows.push([`BA-${k}${n + 1}`, topic, `${set.map(j => POS[j]).join("·")} 칸`, 16, beatCells(set).repeat(4), {}, `박마다 ${set.map(j => `'${POS[j]}'`).join("·")} 칸만 소리 내고 나머지는 칙(또는 허공). 손은 16분 다운·업을 멈추지 않음`]));
+  }
+  // 박마다 다른 조합(고정 씨앗, 같은 조합이 이어지지 않게)
+  let a = 20141;
+  const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; };
+  const all = [1, 2, 3].flatMap(combos);
+  for (let n = 1; n <= 8; n++) {
+    const sets = []; while (sets.length < 4) { const c = all[Math.floor(rnd() * all.length)]; if (!sets.length || sets[sets.length - 1].join() !== c.join()) sets.push(c); }
+    rows.push([`BA-R${n}`, "rand", `조합 ${n} · ${sets.map(c => c.map(j => POS[j]).join("")).join(" / ")}`, 16, sets.map(beatCells).join(""), {}, "박마다 치는 칸이 바뀜. 박 머리(1·2·3·4)를 발로 세면서"]);
+  }
+  return rows;
+}
+export const BASIC_ROWS = basicRows();
+
 export const PATTERNS = {
   strum: STRUM_PATTERNS.map(r => build("strum", r)),
+  basic: BASIC_ROWS.map(r => build("strum", r)),
+  genre: GENRE_PATTERNS.map(r => build("comp", r)),
   comp: COMP_PATTERNS.map(r => build("comp", r)),
   finger: FINGER_PATTERNS.map(r => build("finger", r)),
   perc: PERC_PATTERNS.map(r => build("perc", r))
@@ -38,7 +63,7 @@ export function dirOf(p, i) {
 }
 
 // 스트로크 칸 해석 → { type: hit|mute|pm|bass|alt|air|rest, acc }
-const STRUM_CH = { d: ["hit", 0], D: ["hit", 1], u: ["hit", 0], U: ["hit", 1], x: ["mute", 0], X: ["mute", 1], p: ["pm", 0], B: ["bass", 0], b: ["alt", 0], ".": ["air", 0], r: ["rest", 0] };
+const STRUM_CH = { s: ["hit", 0], "~": ["slide", 0], d: ["hit", 0], D: ["hit", 1], u: ["hit", 0], U: ["hit", 1], x: ["mute", 0], X: ["mute", 1], p: ["pm", 0], B: ["bass", 0], b: ["alt", 0], ".": ["air", 0], r: ["rest", 0] };
 export function strokeOf(p, i) {
   const ch = p.tokens[i];
   const [type, acc] = STRUM_CH[ch] || ["air", 0];
@@ -55,7 +80,7 @@ export function validatePattern(p) {
     p.tokens.forEach((ch, i) => {
       if (!(ch in STRUM_CH)) errs.push(`${i}번 칸 문자 ${ch}`);
       const d = dirOf(p, i);
-      if (d === "up" && /[dDBb]/.test(ch)) errs.push(`${i}번 칸은 업 자리인데 ${ch}`);
+      if (d === "up" && /[dDBbs]/.test(ch)) errs.push(`${i}번 칸은 업 자리인데 ${ch}`);
       if (d === "down" && /[uU]/.test(ch) && !p.opts.down) errs.push(`${i}번 칸은 다운 자리인데 ${ch}`);
     });
     if (!p.tokens.some(ch => /[dDuUxXpB]/.test(ch))) errs.push("치는 칸 없음");
@@ -111,7 +136,7 @@ export function notation(p) {
   for (const e of ev) {
     const len = e.len * k, start = e.i * k;
     if (e.type === "rest") { items.push({ type: "rest", start, len }); continue; }
-    items.push({ type: e.type === "mute" ? "mute" : "note", start, len, acc: e.acc, dir: e.dir, pm: e.type === "pm", bass: e.type === "bass" || e.type === "alt", step: e.i });
+    items.push({ type: e.type === "mute" ? "mute" : "note", start, len, acc: e.acc, dir: e.type === "slide" ? null : e.dir, slide: e.type === "slide", pm: e.type === "pm", bass: e.type === "bass" || e.type === "alt", step: e.i });
   }
   const bars = Array.from({ length: p.bars }, () => []);
   for (const it of items) {
@@ -153,6 +178,26 @@ export function withBass(v) {
 }
 
 const midiOf = n => TUNING[n.s - 1] + n.f;
+// 피킹 음: 5번 줄 근음(없으면 가장 낮은 음)
+export const pickMidi = v => { const r = v.notes.find(n => n.s === 5) || [...v.notes].sort((a, b) => b.s - a.s)[0]; return midiOf(r); };
+
+// 펑크 9th 모양(5번 줄 근음, 운지 21333): x · R · R-1 · R · R · R. 근음 프렛 3~10
+export const FUNK_KEYS = [0, 1, 2, 3, 4, 5, 6, 7];          // C~G(5번 줄 3~10프렛)
+const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+export function ninthForm(pc) {
+  let r = mod(pc - 9); if (r < 3) r += 12;
+  const frets = [r, r, r, r - 1, r, null];
+  const lab = ["5", "9", "♭7", "3", "R"];
+  const notes = [5, 4, 3, 2, 1].map((s, k) => ({ s, f: frets[s - 1], midi: TUNING[s - 1] + frets[s - 1], label: lab[k] }));
+  return { name: NAMES[mod(pc)] + "9", pc: mod(pc), q: "7", frets, notes, key: "x" + [r, r - 1, r, r, r].map(f => (f > 9 ? `(${f})` : f)).join(""), bass: { s: 5, f: r, midi: TUNING[4] + r }, alt: { s: 4, f: r - 1, midi: TUNING[3] + r - 1 } };
+}
+// 파워 코드(5번 줄 근음): x · R · R+2 · R+2
+export function powerForm(pc) {
+  let r = mod(pc - 9); if (r < 3) r += 12;
+  const frets = [null, null, r + 2, r + 2, r, null];
+  const notes = [[5, r, "R"], [4, r + 2, "5"], [3, r + 2, "R"]].map(([s, f, label]) => ({ s, f, midi: TUNING[s - 1] + f, label }));
+  return { name: NAMES[mod(pc)] + "5", pc: mod(pc), q: "", frets, notes, key: `x${r}${r + 2}${r + 2}xx`, bass: { s: 5, f: r, midi: TUNING[4] + r }, alt: { s: 4, f: r + 2, midi: TUNING[3] + r + 2 } };
+}
 function strumNotes(v, { up = false, top = false } = {}) {
   let ns = v.notes;
   if (top || up) { const hi = ns.filter(n => n.s <= 4); if (hi.length >= 2) ns = hi; }
@@ -175,6 +220,16 @@ export function barEvents(p, bar, cur, next) {
       const v = withBass(pos >= p.grid - p.grid / 4 && pos + e.len > p.grid && next ? next : cur);
       const up = e.dir === "up";
       if (e.type === "rest") continue;
+      // 피킹 방식(리듬 기초): 코드 대신 한 음
+      if (p.opts.pick) {
+        const m = pickMidi(v);
+        if (e.type === "hit" || e.type === "slide") out.push({ at, kind: "note", midis: [m], dur: Math.min(dur, 1), vel: e.acc ? 0.85 : 0.68, up, noEval: e.type === "slide" });
+        else if (e.type === "mute") out.push({ at, kind: "mute", midis: [m], dur: 0.05, up, vel: 0.5 });
+        continue;
+      }
+      // 슬라이드: s = 반음 아래 같은 모양, ~ = 도착(다시 치지 않음 → 평가 안 함, 작게 이어 울림)
+      if (e.ch === "s") { out.push({ at, kind: "strum", midis: strumNotes(v, { up }).map(x => x - 1), dur: Math.min(dur, 4), up, vel: 0.6 }); continue; }
+      if (e.type === "slide") { out.push({ at, kind: "strum", midis: strumNotes(v), dur: Math.min(dur, 4), up: false, vel: 0.4, noEval: true }); continue; }
       if (e.type === "hit") out.push({ at, kind: "strum", midis: strumNotes(v, { up, top: hasBass }), dur: Math.min(dur, 4), up, vel: e.acc ? 0.78 : up ? 0.44 : 0.55, pluck: !!p.opts.pluck });
       else if (e.type === "mute") out.push({ at, kind: "mute", midis: strumNotes(v, { up }), dur: 0.05, up, vel: e.acc ? 0.8 : 0.55 });
       else if (e.type === "pm") out.push({ at, kind: "pm", midis: strumNotes(v).slice(0, 3), dur: Math.min(dur, 0.45), vel: 0.6 });
@@ -265,6 +320,8 @@ export function cellText(p, i) {
   }
   const s = strokeOf(p, i);
   if (s.type === "air") return "";
+  if (s.type === "slide") return "sl";
+  if (s.ch === "s") return "↓½";
   if (s.type === "rest") return "∅";
   if (s.type === "mute") return "x";
   if (s.type === "pm") return "P";

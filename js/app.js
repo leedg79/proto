@@ -45,7 +45,7 @@ import { micLevel, isMicOpen } from "./audio/mic.js";
 import { summary as evalSummary, summaryText as evalText } from "./eval/eval-core.js";
 import { paintRef, heatLevels } from "./render/marks.js";
 
-const APP_VERSION = "2.13.0";
+const APP_VERSION = "2.14.0";
 
 // 구현된 과제의 연습 화면 (모듈/과제 → 화면 모듈)
 // 화면 모듈: settingsHtml, bindSettings, readSettings, mount, clearFinder
@@ -73,6 +73,8 @@ const CONTENT = {
   "chords/top-note": makeVoicingTask("topnote"),
   "chords/situation-card": makeVoicingTask("situation"),
   "rhythm/strum-pattern": makePatternTask("strum"),
+  "rhythm/rhythm-basics": makePatternTask("basic"),
+  "rhythm/genre-rhythm": makePatternTask("genre"),
   "rhythm/rhythm-reading": RhythmReading,
   "rhythm/comping": makePatternTask("comp"),
   "rhythm/fingerstyle": makePatternTask("finger"),

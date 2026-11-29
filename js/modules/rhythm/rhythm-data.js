@@ -3,7 +3,8 @@
 // ── 스트로크·컴핑 패턴 (R1, R2 컴핑) ──
 // [번호, 주제, 이름, 격자(한 마디 칸 수 4·8·16), 칸 문자열(마디 수 × 격자), 옵션, 설명]
 // 칸 문자: d 다운, u 업, D·U 강세, x 뮤트 커팅(칙), X 강세 뮤트, p 팜뮤트, B 베이스 음(근음), b 교대 베이스,
-//          . 허공(손은 움직이고 줄은 울림 유지), r 끊기(왼손을 풀어 소리를 멈춤)
+//          . 허공(손은 움직이고 줄은 울림 유지), r 끊기(왼손을 풀어 소리를 멈춤),
+//          s 반음 아래 같은 모양으로 치기(슬라이드 출발, 다운 자리), ~ 슬라이드 도착(다시 치지 않음, 평가 안 함)
 // 손 방향 규칙: 8·16칸 격자에서 짝수 칸 = 다운, 홀수 칸 = 업 (손은 항상 일정하게 움직임)
 // 옵션: swing(8분음표 셔플), down(모두 다운), pluck(손가락으로 뜯기: 방향 없음),
 //       prog·style·voicing·inst(R2 컴핑: 반주 진행·스타일·운지 종류·악기)
@@ -56,13 +57,49 @@ export const STRUM_PATTERNS = [
   ["SH-01", "shuffle", "셔플 다운업", 8, "dudududu", { swing: true }, "다운은 길게, 업은 짧게(셋잇단 2:1). 블루스·셔플의 기본"],
   ["SH-02", "shuffle", "셔플 팝 패턴", 8, "d.du.udu", { swing: true }, "팝 기본 패턴을 셔플 느낌으로"],
   ["SH-03", "shuffle", "셔플 2·4 강세", 8, "duDuduDu", { swing: true }, "셔플 리듬에 2·4박 강세"],
-  ["SH-04", "shuffle", "셔플 칙", 8, "d.Xud.Xu", { swing: true }, "2·4박 머리를 강한 뮤트로"],
-  // 장르별
-  ["GE-01", "genre", "붐칩(포크·컨트리)", 8, "B.dub.du", {}, "1박 근음 베이스 → 위쪽 줄 스트럼, 3박은 교대 베이스(5음 쪽). 베이스는 피크로 한 줄만"],
-  ["GE-02", "genre", "레게·스카 업비트", 8, "rUrUrUrU", {}, "다운은 허공이면서 왼손을 풀어 소리를 끊고, 업에서만 짧고 세게"],
-  ["GE-03", "genre", "펑크 16비트", 16, "D.xu.uxuD.xu.uxu", {}, "손은 16분음표로 쉬지 않고, 코드 칸과 칙 칸을 왼손 누름으로 구분"],
-  ["GE-04", "genre", "록 팜뮤트 8비트", 16, "p.p.p.D.p.p.p.D.", {}, "p는 오른손 날을 브리지 쪽 줄에 얹어 눌린 소리. 2·4박 뒤 D는 손을 떼고 크게"],
-  ["GE-05", "genre", "모타운 칙(2·4박)", 8, "d.X.d.X.", {}, "1·3박 코드, 2·4박 강한 칙. 업은 모두 허공"]
+  ["SH-04", "shuffle", "셔플 칙", 8, "d.Xud.Xu", { swing: true }, "2·4박 머리를 강한 뮤트로"]
+];
+
+// ── 장르별 리듬 (R1, v2.14.0): 주제 = 장르. 옵션 prog·style·voicing·inst(R2 컴핑과 같음), swing(8분 셔플), swing16(16분 스윙), form "funk9"(5번 줄 근음 9th 모양 고정)
+// 재즈 10개 = 사용자 제공 스윙 컴핑 리듬(2마디), 펑크 6개 = 사용자 제공 16분 커팅 리듬(근음은 무작위, 모양은 21333 고정)
+const JZ = { prog: "1625", style: "swing", voicing: "shell", swing: true };
+const FK = { prog: "funk-i9", style: "funk", form: "funk9", inst: "guitar" };
+export const GENRE_PATTERNS = [
+  ["BL-01", "blues", "셔플 스트로크(2·4 강세)", 8, "duDuduDu", { prog: "blues12", style: "shuffle", voicing: "open", swing: true }, "다운은 길게, 업은 짧게(셋잇단 2:1). 2·4박 머리를 세게"],
+  ["BL-02", "blues", "2·4박 짧게 찍기", 8, "..Dr..Dr", { prog: "blues12", style: "shuffle", voicing: "ninth", swing: true }, "1·3박은 손만 내리고 2·4박에서 9th 코드를 짧게. 치자마자 왼손을 풀어 끊음"],
+  ["BL-03", "blues", "셔플 앞당김", 8, "d..ud..u", { prog: "blues12", style: "shuffle", voicing: "open", swing: true }, "2박 뒷박과 4박 뒷박에서 다음 박을 당겨 침. 마지막 업은 다음 마디 코드"],
+  ["NS-01", "neosoul", "업 강세 16분", 16, "d.xU.xd.xU.xd.xU", { prog: "ns-4-3-6", style: "neo-soul", voicing: "ninth", swing16: true }, "16분 뒤쪽이 살짝 늦은 스윙. 박마다 'a' 칸 업을 세게"],
+  ["NS-02", "neosoul", "2박 끝 당김 길게", 16, "d......u....r...", { prog: "ns-4-3-6", style: "neo-soul", voicing: "ninth", swing16: true }, "1박을 친 뒤 2박 'a'에서 당겨 3박까지 길게 울리고 4박에 끊음"],
+  ["NS-03", "neosoul", "길게·짧게 섞기", 16, "d...r..ud...r.du", { prog: "ns-4-3-6", style: "neo-soul", voicing: "ninth", swing16: true }, "한 박 울리고 끊기, 2박 'a' 당김, 4박 '&·a' 짧게"],
+  ["RB-01", "rnb", "2·4박 레이드백 스탭", 16, "....Dr......Dr..", { prog: "rnb-4-5-3-6", style: "rnb", voicing: "ninth" }, "2·4박 스네어 자리에 짧게. 박보다 살짝 뒤에 느긋하게"],
+  ["RB-02", "rnb", "16분 커팅 + 마디 끝 당김", 16, "dxxuxxdxxxdxxxdu", { prog: "rnb-4-5-3-6", style: "rnb", voicing: "ninth", inst: "guitar" }, "칙 사이로 코드를 찍고 마지막 'a' 업은 다음 코드를 당겨 침"],
+  ["RB-03", "rnb", "하프타임 16분", 16, "d..u..r.d.du...u", { prog: "rnb-1-4", style: "half-time", voicing: "ninth" }, "느린 하프타임 위 3·3 당김 뒤 끊고, 3박부터 16분 조합"],
+  ["PO-01", "pop", "8비트 팝 스트럼", 8, "d.du.udu", { prog: "pop", style: "straight", voicing: "open" }, "다운 · 다운업 · 업다운업. 3박 머리는 허공"],
+  ["PO-02", "pop", "16비트 어쿠스틱 팝", 16, "d.dud.du.udud.du", { prog: "pop-6415", style: "straight", voicing: "open" }, "3박 첫 칸이 허공이라 2박 끝의 업이 이어짐"],
+  ["PO-03", "pop", "하프타임 3·3·2", 16, "d..u..d.d.......", { prog: "pop", style: "half-time", voicing: "open" }, "1박 다운, 1박 'a' 업, 2박 '&' 다운으로 3·3·2를 찍고 3박부터 길게"],
+  ["FK-01", "funk", "펑크 1 · 3칸 간격 커팅", 16, "dxxuxxdxxuxxdxxx", FK, "코드가 3칸마다 와서 박과 어긋남(3·3·3·3·4). 손은 16분으로 쉬지 않고 코드 칸에서만 누름"],
+  ["FK-02", "funk", "펑크 2 · 앞쪽 몰아치기", 16, "dxdxxuxuxxxxxuxx", FK, "1·2박에 코드를 몰고 3박은 칙만, 4박 'e' 업 한 번"],
+  ["FK-03", "funk", "펑크 3 · 박 사이 연타", 16, "dxxuxxduxuxxduxx", FK, "2박 '&·a', 3박 'e', 4박 머리·'e'에 코드. 짧게 끊어 칙과 소리 크기를 맞춤"],
+  ["FK-04", "funk", "펑크 4 · 점8분 시작", 16, "d..uxxxuxxdxduxx", FK, "1박은 점8분으로 울리고 'a' 업, 2박 'a', 3박 '&', 4박 머리·'e'"],
+  ["FK-05", "funk", "펑크 5 · 반음 슬라이드", 16, "s~.uxxxxs~.uxxxx", { ...FK, slide: true }, "1·3박 첫 칸은 반음 아래 같은 모양으로 치고 바로 미끄러져 올라감(다시 치지 않음). 'a' 업 뒤 2·4박은 칙"],
+  ["FK-06", "funk", "펑크 6 · 3박 슬라이드", 16, "xxdxdxxxs~.uxxdu", { ...FK, slide: true }, "1박 '&', 2박 머리, 3박은 반음 아래에서 슬라이드, 4박 '&·a'"],
+  ["RK-01", "rock", "8분 다운 피킹", 8, "DdDdDdDd", { prog: "rock-minor", style: "rock", voicing: "power", inst: "guitar", down: true }, "파워 코드를 8분음표 전부 다운으로. 박 머리를 조금 세게"],
+  ["RK-02", "rock", "팜뮤트 + 2·4박 개방", 8, "ppDpppDp", { prog: "rock", style: "rock", voicing: "power", inst: "guitar", down: true }, "오른손 날을 브리지 쪽에 얹어 누르다가 2·4박에서만 떼고 크게"],
+  ["RK-03", "rock", "3·3·2 당김", 8, "D..D..D.", { prog: "rock-minor", style: "rock", voicing: "power", inst: "guitar", down: true }, "8분음표 3+3+2 묶음. 2박 '&'의 당김이 박을 넘어 울림"],
+  ["ME-01", "metal", "갤럽", 16, "p.ppp.ppp.ppp.pp", { prog: "metal-aeolian", style: "metal", voicing: "power", inst: "guitar" }, "8분 + 16분 둘(다—다닥). 팜뮤트로 짧게, 다운·다운·업"],
+  ["ME-02", "metal", "역갤럽", 16, "ppp.ppp.ppp.ppp.", { prog: "metal-aeolian", style: "metal", voicing: "power", inst: "guitar" }, "16분 둘 + 8분(다닥—다). 박 머리가 흔들리지 않게"],
+  ["ME-03", "metal", "16분 팜뮤트 + 2·4박 개방", 16, "ppppDpppppppDppp", { prog: "metal-phrygian", style: "metal", voicing: "power", inst: "guitar" }, "16분 팜뮤트를 고르게 이어 가다 2·4박 머리만 손을 떼고 크게"],
+  ["JZ-01", "jazz", "재즈 1 · 찰스턴(짧게)", 8, "drrur...drrur...", JZ, "1박과 2박 '&'. 두 음 모두 짧게 끊음"],
+  ["JZ-01b", "jazz", "재즈 1 · 찰스턴(첫 음 뮤트)", 8, "xrrur...xrrur...", JZ, "같은 리듬에서 1박은 뮤트(칙), 2박 '&'만 짧게 코드"],
+  ["JZ-02", "jazz", "재즈 2 · 1& + 3박", 8, "rur.d.r.rur.d.r.", JZ, "1박 '&'은 짧게, 3박은 4분음표 길이"],
+  ["JZ-03", "jazz", "재즈 3 · 1·1& + 3& 길게", 8, "dur..u..dur..u..", JZ, "1박 두 번 찍고 쉬었다가 3박 '&'부터 마디 끝까지 울림"],
+  ["JZ-04", "jazz", "재즈 4 · 2&·4& 뒷박", 8, "r..ur..ur..ur..u", JZ, "2박·4박의 '&'만 짧게. 스윙 뒷박을 정확히"],
+  ["JZ-05", "jazz", "재즈 5 · 1·1&·2&", 8, "du.ur...du.ur...", JZ, "1박 머리 짧게, 1박 '&'은 4분 길이, 2박 '&' 짧게, 뒤 반 마디는 쉼"],
+  ["JZ-06", "jazz", "재즈 6 · 4분·2분 조합", 8, "d.d...d.d...dur.", JZ, "1마디 4분·2분·4분, 2마디 2분 뒤 3박 8분 둘"],
+  ["JZ-07", "jazz", "재즈 7 · 4& 붙임줄", 8, "rur.d..u....dur.", JZ, "1박 '&', 3박 점4분, 4박 '&'은 다음 마디로 이어 울림"],
+  ["JZ-08", "jazz", "재즈 8 · 3&·4& 당김", 8, "d.d.ruru....r...", JZ, "1·2박 4분, 3박 '&', 4박 '&'은 다음 마디 2박까지 이어 울림"],
+  ["JZ-09", "jazz", "재즈 9 · 뒷박 연속", 8, "rurudur.r.d.ru..", JZ, "1박·2박 '&', 3박 8분 둘 / 2박 4분, 3박 '&'부터 길게"],
+  ["JZ-10", "jazz", "재즈 10 · 붙임줄 연속", 8, "d..u..d...ruru..", JZ, "점4분, 2박 '&'을 3박까지, 4박을 다음 마디 1박까지 이어 울림"]
 ];
 
 // R2 컴핑: 키는 설정에서 고르고, 진행·반주 스타일·운지는 패턴마다 정함

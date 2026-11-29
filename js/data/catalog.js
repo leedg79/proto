@@ -166,9 +166,11 @@ export const MODULES = [
     stage: 5,
     levels: [
       {
-        id: "r1", name: "R1 Strumming", desc: "4·8·16비트, 다운·업, 악센트, 뮤트, 쉼표, 싱코페이션, 셔플, 장르별 스트로크, 리듬 읽기",
+        id: "r1", name: "R1 Strumming", desc: "4·8·16비트, 다운·업, 악센트, 뮤트, 쉼표, 싱코페이션, 셔플, 16분 쪼개기(스트럼·피킹), 장르별 리듬, 리듬 읽기",
         tasks: [
           { id: "strum-pattern", name: "스트로크 패턴 · Strum Patterns", type: "pattern", unit: UNIT.pattern8 },
+          { id: "rhythm-basics", name: "리듬 기초 · 16분 쪼개기", type: "pattern", unit: UNIT.pattern8 },
+          { id: "genre-rhythm", name: "장르별 리듬 · Genre Rhythms", type: "pattern", unit: UNIT.pattern8 },
           { id: "rhythm-reading", name: "리듬 읽기 · Rhythm Reading", type: "finding", unit: UNIT.reading10 }
         ]
       },
@@ -317,7 +319,7 @@ const LEVEL_TOPICS = {
   "scales/mm": tp([["major", "메이저"], ["natural-minor", "내추럴 마이너"], ["harmonic-minor", "하모닉 마이너"], ["melodic-minor", "멜로딕 마이너"]]),
   "scales/md": tp(MODE_LIST),
   "scales/ct": tp([["maj", "메이저 코드톤"], ["min", "마이너 코드톤"], ["maj7", "maj7 코드톤"], ["dom7", "7 코드톤"], ["m7", "m7 코드톤"], ["m7b5", "m7♭5 코드톤"]]),
-  "rhythm/r1": tp([["4beat", "4비트"], ["8beat", "8비트"], ["16beat", "16비트"], ["accent", "악센트"], ["mute", "뮤트(칙)"], ["rest", "쉼표·끊어치기"], ["syncopation", "싱코페이션"], ["shuffle", "셔플"], ["genre", "장르별"]]),
+  "rhythm/r1": tp([["4beat", "4비트"], ["8beat", "8비트"], ["16beat", "16비트"], ["accent", "악센트"], ["mute", "뮤트(칙)"], ["rest", "쉼표·끊어치기"], ["syncopation", "싱코페이션"], ["shuffle", "셔플"]]),
   "rhythm/r4": tp([["riff", "리프"], ["syncopation", "싱코페이션 프레이즈"], ["repeat-vary", "반복·변형"], ["chord-based", "코드 기반"], ["scale-based", "스케일 기반"]]),
   "ear/e2": tp([["2-3", "2·3도"], ["4-5", "4·5도"], ["6-7", "6·7도"], ["octave-compound", "옥타브·복합 음정"]]),
   "ear/e4": tp([["blues", "Blues"], ["rock", "Rock"], ["funk", "Funk"], ["jazz", "Jazz"]])
@@ -337,6 +339,8 @@ const TASK_TOPICS = {
   "rhythm/r2/comping": tp([["chord-rhythm", "코드 리듬"], ["cutting", "커팅"], ["mute", "뮤트"], ["syncopation", "싱코페이션"]]),
   "rhythm/r2/fingerstyle": tp([["arpeggio", "아르페지오"], ["bass-chord", "베이스+코드(트래비스)"]]),
   "rhythm/r2/percussive": tp([["body-hit", "바디 타격"], ["string-hit", "스트링 히트(슬랩)"], ["palm-mute", "팜뮤트"]]),
+  "rhythm/r1/rhythm-basics": tp([["one", "한 칸(1·e·&·a)"], ["two", "두 칸 조합"], ["three", "세 칸 조합"], ["rand", "박마다 무작위"]]),
+  "rhythm/r1/genre-rhythm": tp([["blues", "블루스"], ["neosoul", "네오소울"], ["rnb", "R&B"], ["pop", "팝"], ["funk", "펑크(Funk)"], ["rock", "록"], ["metal", "메탈"], ["jazz", "재즈"]]),
   "rhythm/r1/rhythm-reading": tp([["4beat", "4비트"], ["8beat", "8비트"], ["16beat", "16비트"], ["accent", "악센트"], ["mute", "뮤트(칙)"], ["rest", "쉼표·끊어치기"], ["syncopation", "싱코페이션"], ["shuffle", "셔플"]]),
   "ear/e3/chord-ear": tp([["triads", "트라이어드 5종"], ["sevenths", "7th 5종"], ["tensions", "텐션"], ["progressions", "코드 진행"]]),
   "ear/e3/melodic": [],

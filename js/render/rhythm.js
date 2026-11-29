@@ -34,7 +34,7 @@ export function rhythmSvg(el, p, { active = -1, arrows = true, chords = [], widt
       if (it.code.endsWith("d")) V.Dot.buildAndAttach([n], { all: true });
       if (it.type !== "rest" && !it.tie) {
         if (it.acc) n.addModifier(new V.Articulation("a>").setPosition(V.Modifier.Position.ABOVE), 0);
-        const label = it.pm ? "P.M." : it.bass ? "B" : arrows && it.dir ? (it.dir === "up" ? "↑" : "↓") : "";
+        const label = it.pm ? "P.M." : it.bass ? "B" : it.slide ? "sl." : arrows && it.dir ? (it.dir === "up" ? "↑" : "↓") : "";
         if (label) labels.push({ n, label, on: it.step === active });
       }
       if (it.type !== "rest" && it.step === active) n.setStyle({ fillStyle: "#e0a800", strokeStyle: "#e0a800" });

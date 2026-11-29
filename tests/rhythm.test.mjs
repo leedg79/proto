@@ -12,21 +12,24 @@ test("패턴 전체: 길이·문자·손 방향 규칙(짝수 칸 다운, 홀수
   for (const p of all) assert.deepEqual(R.validatePattern(p), [], p.id);
   const ids = [...all.map(p => p.id), ...R.PHRASE_LIST.map(p => p.id)];
   assert.equal(new Set(ids).size, ids.length);
-  assert.equal(R.PATTERNS.strum.length, 45);
+  assert.equal(R.PATTERNS.strum.length, 40);     // v2.14.0 장르별 5개 삭제
+  assert.equal(R.PATTERNS.basic.length, 22);     // 한 칸 4 + 두 칸 6 + 세 칸 4 + 무작위 8
+  assert.equal(R.PATTERNS.genre.length, 35);     // 재즈 11(1번 두 버전) + 펑크 6 + 나머지 6장르 × 3
   assert.equal(R.PATTERNS.comp.length, 17);
   assert.equal(R.PATTERNS.finger.length, 8);
   assert.equal(R.PATTERNS.perc.length, 9);
 });
 
 test("카탈로그 주제마다 패턴이 있음(R1 9개, R2 컴핑·핑거·퍼커시브, R3 프레이즈)", () => {
-  const cases = [["r1", "strum-pattern", "strum"], ["r2", "comping", "comp"], ["r2", "fingerstyle", "finger"], ["r2", "percussive", "perc"]];
+  const cases = [["r1", "strum-pattern", "strum"], ["r1", "rhythm-basics", "basic"], ["r1", "genre-rhythm", "genre"], ["r2", "comping", "comp"], ["r2", "fingerstyle", "finger"], ["r2", "percussive", "perc"]];
   for (const [lv, task, kind] of cases) {
     const tps = topicsFor("rhythm", lv, task);
     assert.ok(tps.length >= 2, task);
     for (const t of tps) assert.ok(R.PATTERNS[kind].some(p => p.topic === t.id), `${task}/${t.id}`);
   }
   for (const t of topicsFor("rhythm", "r4", "phrase")) assert.ok(R.PHRASE_LIST.filter(p => p.topic === t.id).length === 5, t.id);
-  assert.equal(topicsFor("rhythm", "r1", "strum-pattern").length, 9);
+  assert.equal(topicsFor("rhythm", "r1", "strum-pattern").length, 8);
+  assert.equal(topicsFor("rhythm", "r1", "genre-rhythm").length, 8);
 });
 
 test("Rhythm 레벨: R3 Picking은 Technique로 옮기고 예전 기록 이름은 남김", () => {
@@ -139,4 +142,35 @@ test("코드 표: 근음·교대 베이스가 모양의 음과 맞음", () => {
     const sf = v.frets[v.bass.s - 1];
     assert.equal(sf, v.bass.f, ch);
   }
+});
+
+test("v2.14.0 장르별 리듬: 재즈 10개(2마디 셔플)·펑크 6개(9th 모양), 슬라이드 도착은 평가 제외, 피킹은 한 음", () => {
+  const G = R.PATTERNS.genre;
+  const jz = G.filter(p => p.topic === "jazz");
+  assert.equal(new Set(jz.map(p => p.id.replace(/b$/, ""))).size, 10);
+  for (const p of jz) { assert.equal(p.bars, 2); assert.ok(p.opts.swing); }
+  const fk = G.filter(p => p.topic === "funk");
+  assert.equal(fk.length, 6);
+  for (const pc of R.FUNK_KEYS) {
+    const v = R.ninthForm(pc);
+    const r = v.frets[4];
+    assert.ok(r >= 3 && r <= 10, `${v.name} ${r}`);
+    assert.deepEqual(v.frets, [r, r, r, r - 1, r, null]);           // 21333 모양
+    assert.deepEqual([...new Set(v.notes.map(n => n.midi % 12))].sort((a, b) => a - b), [0, 2, 4, 7, 10].map(i => (pc + i) % 12).sort((a, b) => a - b));
+  }
+  const f5 = G.find(p => p.id === "FK-05");
+  const ev = R.barEvents(f5, 0, R.ninthForm(4), R.ninthForm(4));
+  assert.equal(ev[0].midis[0], R.ninthForm(4).notes[0].midi - 1);   // 반음 아래에서 출발
+  assert.ok(ev[1].noEval);                                            // 도착은 다시 치지 않음
+  // 다른 장르: 진행·반주 스타일·운지가 실제로 만들어짐
+  for (const p of G.filter(x => !x.opts.form)) {
+    const pv = progVoicings(p.opts.prog, 0, p.opts.voicing);
+    assert.ok(pv.voicings.every(Boolean), p.id);
+    assert.ok(buildBacking({ prog: p.opts.prog, key: 0, style: p.opts.style }).events.length, p.id);
+  }
+  // 리듬 기초: 피킹이면 칸마다 한 음, 허공 칸은 소리 없음
+  const b = { ...R.PATTERNS.basic[0], opts: { pick: true } };
+  const be = R.barEvents(b, 0, R.powerForm(4), R.powerForm(4));
+  assert.ok(be.every(e => (e.midis || [e.midi]).length === 1));
+  assert.equal(be.filter(e => e.kind === "note").length, 4);
 });

@@ -38,7 +38,8 @@ export async function startRhythm(o) {
   const song = o.backing ? buildBacking({ ...o.backing, comp: false }) : null;
   const countIn = o.countIn ?? 4;
   const loopBars = Math.max(1, o.loopBars || 1);
-  const pos = at => (o.swing ? swing8(at) : at);
+  // swing: 8분 셔플, swing16: 16분 뒤쪽을 살짝 늦게(반주 neo-soul과 같은 비율)
+  const pos = at => (o.swing ? swing8(at) : o.swing16 ? swingBeat(at, "neo-soul") : at);
   let cache = [], ended = false;
   sched = new BeatScheduler(ctx);
   sched.setBpm(o.bpm || 80);
