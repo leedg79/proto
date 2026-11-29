@@ -2,7 +2,7 @@
 import { MODULES, findModule, findLevel, findTask, moduleName, levelName, taskName, SESSION_TYPES, MODULE_ORDER, topicsFor, topicLabel } from "./data/catalog.js";
 import * as Store from "./core/storage.js";
 import { STEPS, COURSES, courseItem, itemCount } from "./data/courses.js";
-import { practiceChartSvg, fmtMin } from "./ui/practice-chart.js";
+import { practiceChartSvg, fmtMin, MOD_COLOR, defaultShown } from "./ui/practice-chart.js";
 import * as S from "./core/session.js";
 import { formatDuration, formatShort, localDateKey } from "./core/clock.js";
 import * as J from "./core/journal.js";
@@ -44,7 +44,7 @@ import { micLevel, isMicOpen } from "./audio/mic.js";
 import { summary as evalSummary, summaryText as evalText } from "./eval/eval-core.js";
 import { paintRef, heatLevels } from "./render/marks.js";
 
-const APP_VERSION = "2.12.0";
+const APP_VERSION = "2.12.1";
 
 // 구현된 과제의 연습 화면 (모듈/과제 → 화면 모듈)
 // 화면 모듈: settingsHtml, bindSettings, readSettings, mount, clearFinder
@@ -179,7 +179,7 @@ function parentOf(parts) {
   if (a === "m") {
     if (b === "licks" && d === "lick-one") return Store.getSetting("lk.from", `m/licks/${c}`);
     if (b === "licks" && ["l1", "l2", "l3", "l4", "l5", "l6"].includes(c) && !d) return "m/licks/basic";
-    if (d) return `m/${b}/${c}`;
+    if (d) { const lv = findLevel(b, c); return lv && lv.tasks.filter(t => !t.hidden).length === 1 ? `m/${b}` : `m/${b}/${c}`; }
     if (c) return `m/${b}`;
     return "";
   }
@@ -360,10 +360,23 @@ function renderHome() {
     const el = $("#today");
     if (el) el.innerHTML = `<span class="muted">오늘</span> <b>${formatShort(d.totals.sec)}</b> <span class="muted">· 완료 ${d.totals.units}회</span>`;
     const pts = J.practiceSeries(list, today, range);
-    if ($("#pcChart")) $("#pcChart").innerHTML = practiceChartSvg(pts);
-    const sum = k => pts.reduce((a, p) => a + p[k], 0);
-    const leg = (k, name) => `<div><span class="pc-key ${k}">${name}</span><b>${fmtMin(sum(k))}</b></div>`;
-    if ($("#pcLegend")) $("#pcLegend").innerHTML = leg("total", "총량") + leg("harmony", "화성학") + leg("technique", "테크닉");
+    // 모듈 색상 칩: 누르면 그 모듈 선 켜기·끄기(고른 칩은 기억), 총량은 항상
+    const saved = Store.getSetting("home.pcMods", null);
+    let shown = Array.isArray(saved) ? saved.filter(m => J.CHART_MODULES.includes(m)) : defaultShown(pts, J.CHART_MODULES);
+    const paintPc = () => {
+      if ($("#pcChart")) $("#pcChart").innerHTML = practiceChartSvg(pts, shown);
+      if ($("#pcLegend")) $("#pcLegend").innerHTML = `<span class="pc-chip on" style="--c:#f1f4fa" title="총량" aria-label="총량(항상 표시)"></span>` +
+        J.CHART_MODULES.map(m => `<button type="button" class="pc-chip ${shown.includes(m) ? "on" : ""}" data-pcm="${m}" style="--c:${MOD_COLOR[m]}" title="${esc(moduleName(m))}" aria-label="${esc(moduleName(m))} 선 ${shown.includes(m) ? "끄기" : "켜기"}" aria-pressed="${shown.includes(m)}"></button>`).join("");
+    };
+    paintPc();
+    const lg = $("#pcLegend");
+    if (lg) lg.onclick = e => {
+      const c = e.target.closest("[data-pcm]"); if (!c) return;
+      e.stopPropagation();
+      const m = c.dataset.pcm;
+      shown = shown.includes(m) ? shown.filter(x => x !== m) : [...shown, m];
+      Store.setSetting("home.pcMods", shown); paintPc();
+    };
     if (mode === "step") {
       let done = 0, total = 0;
       COURSES[step].forEach((it, i) => {
@@ -430,6 +443,9 @@ function renderTasks(modId, lvlId) {
   }
   const m = findModule(modId), l = findLevel(modId, lvlId);
   if (!m || !l) { go(`m/${modId}`, { replace: true }); return null; }
+  // 과제가 하나뿐인 레벨은 과제 선택 화면을 건너뛰고 바로 세션 설정으로(v2.12.1)
+  const only = l.tasks.filter(t => !t.hidden);
+  if (only.length === 1) { go(`m/${modId}/${lvlId}/${only[0].id}`, { replace: true }); return null; }
   view.innerHTML = `
     <div class="page-head">
       <div class="eyebrow">${esc(m.name)} · ${esc(l.name)} · 과제 선택</div>

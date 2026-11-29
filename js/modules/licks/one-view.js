@@ -45,10 +45,16 @@ export function settingsHtml() {
     <div class="field" style="margin-top:14px"><label>마이크</label>${segHtml("lk1Mic", ONOFF_MIC, getSetting("eval.on", !window.__fretlabMicDefaultOff) ? "on" : "off")}
       <p class="muted small" style="margin:6px 0 0">혼자 익히기에서 켜 두면 맞는 음을 칠 때 다음 음으로 넘어감(틀려도 기록 안 함)</p></div>
     <div class="field" style="margin-top:14px"><label>판정 (박자 맞춰 치기)</label>${segHtml("lk1Score", SCORE, getSetting("lk1.score", "on"))}</div>
+    <div class="field" style="margin-top:14px"><label for="lk1BpmR">BPM <b id="lk1BpmOut">${getSetting("lk1.bpm", 60)}</b></label><input id="lk1BpmR" type="range" min="30" max="220" step="1" value="${getSetting("lk1.bpm", 60)}">
+      <p class="muted small" style="margin:6px 0 0">박자 맞춰 치기 속도와 "릭 듣기" 속도. 연습 화면의 −5/+5로도 바꿀 수 있음</p></div>
     <div class="field" style="margin-top:14px"><label>키</label>${segHtml("lk1Key", KEYS, getSetting("lk1.key", "orig"))}</div>
     <div class="field" style="margin-top:14px"><label>시범 소리 (박자 맞춰 치기)</label>${segHtml("lk1Demo", DEMO, getSetting("lk1.demo", "on"))}</div>`;
 }
-export function bindSettings(root) { ["lk1Mode", "lk1Mic", "lk1Score", "lk1Key", "lk1Demo"].forEach(id => bindPicker(root, id)); }
+export function bindSettings(root) {
+  ["lk1Mode", "lk1Mic", "lk1Score", "lk1Key", "lk1Demo"].forEach(id => bindPicker(root, id));
+  const r = root.querySelector("#lk1BpmR");
+  if (r) r.oninput = () => { root.querySelector("#lk1BpmOut").textContent = r.value; };
+}
 export function readSettings(root) {
   const pick = (id, list, def) => { const v = readSel(root, id, "v"); return list.some(([k]) => k === v) ? v : def; };
   const o = {
@@ -56,6 +62,9 @@ export function readSettings(root) {
     mode: pick("lk1Mode", MODES, "solo"), mic: pick("lk1Mic", ONOFF_MIC, "on"),
     score: pick("lk1Score", SCORE, "on"), key: pick("lk1Key", KEYS, "orig"), demo: pick("lk1Demo", DEMO, "on")
   };
+  const r = root.querySelector("#lk1BpmR");
+  o.bpm = Math.max(30, Math.min(220, Number(r ? r.value : getSetting("lk1.bpm", 60)) || 60));
+  setSetting("lk1.bpm", o.bpm);
   setSetting("lk1.mode", o.mode); setSetting("lk1.score", o.score); setSetting("lk1.key", o.key); setSetting("lk1.demo", o.demo);
   setSetting("eval.on", o.mic === "on");
   return o;
@@ -79,7 +88,9 @@ function mountOne(container, api, switchTo, show) {
   let st = store.load(s0.id);
   const lick = lickById(switchTo || (st && st.lickId) || o.lickId) || LICKS[0];
   const newKey = () => (o.key === "random" ? KEY_LIST[Math.floor(Math.random() * 12)] : lick.key);
-  if (!st) st = { lickId: lick.id, key: newKey(), cur: 0, part: "all", runs: 0, passes: 0, units: 0, bpm: getSetting("lk1.bpm", 60) };
+  if (!st) st = { lickId: lick.id, key: newKey(), cur: 0, part: "all", runs: 0, passes: 0, units: 0, bpm: o.bpm || getSetting("lk1.bpm", 60), optBpm: o.bpm };
+  // 세션 중 설정 시트에서 BPM을 바꾸면 반영
+  if (o.bpm && st.optBpm !== o.bpm) st = { ...st, bpm: o.bpm, optBpm: o.bpm };
   else if (st.lickId !== lick.id) st = { ...st, lickId: lick.id, key: newKey(), cur: 0, part: "all", runs: 0, passes: 0 };
   setSetting("lk1.pick", lick.id);
   const nameEl = document.querySelector(".sess-name b"); if (nameEl) nameEl.textContent = `릭 ${lick.id}`;
@@ -118,6 +129,11 @@ function mountOne(container, api, switchTo, show) {
           <button class="btn small" id="l1PlayAll" type="button">▶ 릭 듣기</button>
           <button class="btn small" id="l1Reset" type="button">처음부터</button>
         </div>
+        <div class="bf-controls"><div class="bpm-row">
+          <button type="button" data-bpm="-5">−5</button>
+          <div class="bpm-val"><b id="l1Bpm">${st.bpm}</b><span>BPM · 릭 듣기</span></div>
+          <button type="button" data-bpm="5">+5</button>
+        </div></div>
         ${parts.length > 1 ? `<div style="margin-top:8px">${segHtml("l1Part", parts, st.part)}</div>` : ""}` : `
         <div class="nf-actions"><button class="btn primary wide" id="l1Play" type="button" data-autostart>시작</button></div>
         <div class="bf-controls"><div class="bpm-row">
@@ -264,6 +280,12 @@ function mountOne(container, api, switchTo, show) {
   }
 
   const offs = [];
+  // BPM −5/+5(두 방식 공통)
+  container.querySelectorAll(".bf-controls").forEach(el => el.addEventListener("click", e => {
+    const b = e.target.closest("[data-bpm]"); if (!b) return;
+    st.bpm = Math.min(220, Math.max(30, st.bpm + Number(b.dataset.bpm)));
+    setSetting("lk1.bpm", st.bpm); $("#l1Bpm").textContent = st.bpm; persist();
+  }));
   if (mode === "solo") {
     $("#l1Next").onclick = advance;
     $("#l1Prev").onclick = () => { if (st.cur > 0) { st.cur--; persist(); drawSolo(); } };
@@ -288,11 +310,6 @@ function mountOne(container, api, switchTo, show) {
     drawSolo();
   } else {
     $("#l1Play").onclick = () => (playing ? stop() : play());
-    container.querySelector(".bf-controls").addEventListener("click", e => {
-      const b = e.target.closest("[data-bpm]"); if (!b) return;
-      st.bpm = Math.min(220, Math.max(30, st.bpm + Number(b.dataset.bpm)));
-      setSetting("lk1.bpm", st.bpm); $("#l1Bpm").textContent = st.bpm; persist();
-    });
     if (ev && ev.onRecord) offs.push(ev.onRecord(rec => {
       if (!playing || rec.kind !== "follow" || !rec.ok) return;
       st.passes++;
