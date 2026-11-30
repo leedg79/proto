@@ -27,7 +27,7 @@ export function heatLevels(bad, tries) {
 
 // 종료 화면에 다시 그릴 악보 자료(기록에 같이 저장): 이벤트를 그리기에 필요한 값만
 export function scoreRef(key, title, events, { chords = [], ticks = 48, flats = false } = {}) {
-  const pick = e => ({ at: e.at, dur: e.dur, rest: !!e.rest, notes: (e.notes || []).map(n => ({ s: n.s, f: n.f })), bend: e.bend || 0, rel: !!e.rel, h: !!e.h, p: !!e.p, sl: !!e.sl, vib: !!e.vib, grace: e.grace || 0, graceHP: !!e.graceHP, chrom: !!e.chrom });
+  const pick = e => ({ at: e.at, dur: e.dur, rest: !!e.rest, notes: (e.notes || []).map(n => ({ s: n.s, f: n.f })), bend: e.bend || 0, rel: !!e.rel, h: !!e.h, p: !!e.p, sl: !!e.sl, vib: !!e.vib, grace: e.grace || 0, graceHP: !!e.graceHP, chrom: !!e.chrom, dead: !!e.dead, tap: !!e.tap });
   return { key, kind: "score", title, events: events.map(pick), chords: chords.map(c => ({ at: c.at, name: c.name })), ticks, flats };
 }
 export function paintRef(el, ref, marks = null) {

@@ -34,7 +34,7 @@ function landOn(l, events, degs) {
   const last = events[lastIdx].notes[0];
   const prevIdx = events.slice(0, lastIdx).map(e => !e.rest).lastIndexOf(true);
   const prev = prevIdx >= 0 ? events[prevIdx].notes[0] : null;
-  const cands = r.shape.filter(n => degs.includes(n.label) && !(prev && prev.s === n.s && prev.f === n.f));
+  const cands = r.shape.filter(n => n.f >= 0 && degs.includes(n.label) && !(prev && prev.s === n.s && prev.f === n.f));   // 개방현 아래(음수 프렛) 자리는 제외
   if (!cands.length) return events;
   const lastMidi = TUNING[last.s - 1] + last.f;
   const lastDeg = ["R", "♭2", "2", "♭3", "3", "4", "♭5", "5", "♭6", "6", "♭7", "7"][mod(lastMidi - r.key)];

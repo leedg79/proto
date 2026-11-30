@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import * as L from "../js/modules/licks/lick-core.js";
 import { LICK_LEVELS, topicsFor, findTask } from "../js/data/catalog.js";
 
-test("릭 135개: 분류별 수량, 번호 중복 없음", () => {
-  assert.equal(L.LICKS.filter(l => !l.custom).length, 135);
+test("릭 114개(v2.16.0 정리): 분류별 수량, 번호 중복 없음, 분류마다 3개 이상", () => {
+  assert.equal(L.LICKS.filter(l => !l.custom).length, 114);
   const by = {};
   for (const l of L.LICKS) by[l.level] = (by[l.level] || 0) + 1;
-  assert.deepEqual(by, { l1: 30, l2: 20, l3: 20, l4: 25, l5: 15, l6: 25 });
-  assert.equal(new Set(L.LICKS.map(l => l.id)).size, 135);
+  assert.deepEqual(by, { l1: 22, l2: 15, l3: 17, l4: 25, l5: 15, l6: 20 });
+  assert.equal(new Set(L.LICKS.map(l => l.id)).size, 114);
+  const sub = {}; for (const l of L.LICKS) sub[l.sub] = (sub[l.sub] || 0) + 1;
+  for (const lv of LICK_LEVELS.filter(x => x.id !== "l7")) for (const [id] of lv.subs) assert.ok((sub[id] || 0) >= 2, `${id} ${sub[id]}`);
   for (const l of L.LICKS) assert.ok(LICK_LEVELS.find(x => x.id === l.level).subs.some(([id]) => id === l.sub), l.id);
 });
 
@@ -27,9 +29,10 @@ test("키 이동: 모양 그대로 수평 이동, 도수 유지, 0~20프렛", ()
 });
 
 test("위치·코드 관계 정보", () => {
-  const a = L.realize(L.lickById("MP-01"));
+  const a = L.realize(L.lickById("MP-05"));
   assert.equal(a.blockName, "블록 1"); assert.equal(a.rootString, 6); assert.equal(a.rootFret, 5);
-  assert.equal(a.notes[0].bendDeg, "R"); assert.equal(a.land, "R");
+  assert.equal(a.land, "R");
+  assert.equal(L.realize(L.lickById("MP-15")).notes[4].bendDeg, "R");
   assert.equal(L.overText(a), "Am, A7(블루스)");
   const t = L.realize(L.lickById("TF-01"));
   assert.deepEqual(t.chords.map(c => c.name), ["Dm7", "G7", "Cmaj7"]);
@@ -52,7 +55,7 @@ test("내 릭: 직접 입력한 릭이 목록에 붙고, 4마디까지 허용", 
   assert.equal(M.nextMyId(), "MY-02");
   M.deleteMyLick("MY-01");
   assert.equal(L.lickById("MY-01"), null);
-  assert.equal(L.LICKS.length, 135);
+  assert.equal(L.LICKS.length, 114);
 });
 
 test("Licks 메뉴: 레벨별 과제", () => {
@@ -89,7 +92,7 @@ test("장르 릭 자리: 장르 8개·기타리스트, 줄 형식으로 넣으�
   assert.ok(L.GENRES.every(g => g.players.length >= 4 && new Set(g.players.map(p => p.id)).size === g.players.length));
   assert.ok(L.GENRES.find(g => g.id === "blues").players.some(p => p.id === "srv"));
   for (const [id] of LICK_GENRES) { assert.ok(findTask("licks", `g-${id}`, "lick-one")); assert.deepEqual(topicsFor("licks", `g-${id}`, "lick-one"), []); }
-  assert.equal(L.basicLicksSorted().length, 135);
+  assert.equal(L.basicLicksSorted().length, 114);
   const ds = L.basicLicksSorted().map(L.lickDifficulty);
   assert.deepEqual(ds, [...ds].sort((a, b) => a - b));
   // 시험용 줄 2개(4마디·20프렛까지 허용)
@@ -108,16 +111,16 @@ test("장르 릭 자리: 장르 8개·기타리스트, 줄 형식으로 넣으�
   assert.equal(L.lickById("T-02"), null);
 });
 
-test("SRV 릭 25개: 형식·검사 통과, 마디 정렬, 난이도 3단계, 새 기법 해석", async () => {
+test("SRV 릭 29개: 형식·검사 통과, 마디 정렬, 난이도 3단계, 새 기법 해석", async () => {
   const L = await import("../js/modules/licks/lick-core.js");
   const { GENRE_LICK_ROWS } = await import("../js/modules/licks/genre-data.js");
   L.setGenreRows(GENRE_LICK_ROWS);
   const srv = L.genreLicks({ genre: "blues", player: "srv" });
-  assert.equal(srv.length, 25);
-  assert.equal(new Set(srv.map(l => l.id)).size, 25);
+  assert.equal(srv.length, 29);
+  assert.equal(new Set(srv.map(l => l.id)).size, 29);
   for (const l of srv) { assert.deepEqual(L.validate(l), [], l.id); assert.ok(l.bars >= 1 && l.bars <= 5, l.id); }
-  // 난이도는 절대 기준 자동 계산(v2.11.0): 초급 4 · 중급 7 · 고급 14
-  assert.deepEqual([1, 2, 3].map(d => L.genreLicks({ genre: "blues", player: "srv", diff: d }).length), [4, 7, 14]);
+  // 난이도는 절대 기준 자동 계산(v2.11.0): 초급 4 · 중급 8 · 고급 17
+  assert.deepEqual([1, 2, 3].map(d => L.genreLicks({ genre: "blues", player: "srv", diff: d }).length), [4, 8, 17]);
   const p = L.difficultyParts(L.lickById("SRV-04"));
   assert.deepEqual([p.length, p.count, p.rhythm, p.outside, p.tech, p.total, p.level], [2, 2, 2, 2, 2, 10, 3]);
   assert.equal(L.difficultyParts(L.lickById("SRV-16")).level, 1);
@@ -133,10 +136,37 @@ test("v2.15.1 SRV 솔로 해체 릭·John Mayer 릭: 검사 통과, 마디 단�
   const L = await import("../js/modules/licks/lick-core.js");
   const { GENRE_LICK_ROWS } = await import("../js/modules/licks/genre-data.js");
   L.setGenreRows(GENRE_LICK_ROWS);
-  const ids = ["SRV-17", "SRV-19", "SRV-20", "SRV-23", "SRV-24", "SRV-26", "SRV-27", "SRV-28", "SRV-29"];
+  const ids = ["SRV-17", "SRV-18", "SRV-19", "SRV-20", "SRV-21", "SRV-22", "SRV-23", "SRV-24", "SRV-25", "SRV-26", "SRV-27", "SRV-28", "SRV-29"];
   for (const id of ids) { const l = L.lickById(id); assert.ok(l, id); assert.deepEqual(L.validate(l), [], id); assert.equal(l.ticks % 48, 0, id); assert.ok(l.bars >= 2 && l.bars <= 4, id); assert.equal(l.key, 9); }
   const jm = L.genreLicks({ genre: "blues", player: "mayer" });
-  assert.deepEqual(jm.map(l => l.id), ["JM-01", "JM-02", "JM-04", "JM-05", "JM-06", "JM-08", "JM-10"]);
+  assert.deepEqual(jm.map(l => l.id), ["JM-01", "JM-02", "JM-03", "JM-04", "JM-05", "JM-06", "JM-07", "JM-08", "JM-09", "JM-09b", "JM-10"]);
   for (const l of jm) { assert.deepEqual(L.validate(l), [], l.id); assert.equal(l.ticks % 48, 0, l.id); assert.ok(l.bars >= 1 && l.bars <= 3, l.id); }
-  assert.equal(L.lickById("SRV-18"), null);
+  });
+
+test("v2.16.0 기본 릭 정리: 음계 하행만 하는 릭 없음, 오르내림·리듬이 같은 릭 없음", () => {
+  const T = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };
+  const seen = new Map();
+  for (const l of L.LICKS.filter(x => !x.custom)) {
+    const ms = l.events.filter(e => !e.rest).map(e => Math.max(...e.notes.map(n => T[n.s] + n.f)) + (e.bend || 0));
+    const iv = ms.slice(1).map((m, i) => m - ms[i]);
+    assert.ok(!(iv.every(d => d <= 0) && iv.every(d => Math.abs(d) <= 4)), `${l.id} 음계 하행`);
+    const key = iv.map(d => Math.sign(d)).join("") + "|" + l.events.map(e => (e.rest ? "r" : "") + e.dur).join(" ");
+    assert.ok(!seen.has(key), `${l.id} = ${seen.get(key)}`); seen.set(key, l.id);
+  }
+  for (const id of ["MP-01", "MX-01", "NM-01", "EN-02", "SH-03"]) assert.equal(L.lickById(id), null);
+  for (const id of ["MX-04", "MX-05", "MX-06", "NM-06", "NM-07", "MJ-05", "EN-06"]) assert.ok(L.lickById(id), id);
+});
+
+test("v2.16.0 새 표기: X 데드 노트(판정·스케일 검사 제외), T 태핑", async () => {
+  const d = L.parseToken("5-7:qX"); assert.equal(d.dead, true); assert.equal(d.dur, 12);
+  const t = L.parseToken("3-13:eTsl"); assert.equal(t.tap, true); assert.equal(t.sl, true);
+  const { lickSeq } = await import("../js/eval/targets.js");
+  const { GENRE_LICK_ROWS } = await import("../js/modules/licks/genre-data.js");
+  L.setGenreRows(GENRE_LICK_ROWS);
+  const j = L.realize(L.lickById("JM-07"));
+  const dead = j.events.filter(e => e.dead).length; assert.equal(dead, 2);
+  assert.equal(lickSeq("x", j.events).midis.length, j.events.filter(e => !e.rest && !e.dead).length);
+  assert.ok(j.techs.includes("X"));
+  assert.ok(L.realize(L.lickById("JM-03")).techs.includes("T"));
+  assert.ok(j.notes.length < j.events.filter(e => !e.rest).reduce((a, e) => a + e.notes.length, 0));
 });

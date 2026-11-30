@@ -101,7 +101,7 @@ function mountOne(container, api, switchTo, show) {
   const ev = api.eval;
   const mode = o.mode === "tempo" ? "tempo" : "solo";
   const running = () => { const s = api.getActive(); return !!s && s.status === "running"; };
-  const noteIdx = r.events.map((e, i) => (e.rest ? -1 : i)).filter(i => i >= 0);
+  const noteIdx = r.events.map((e, i) => (e.rest || e.dead ? -1 : i)).filter(i => i >= 0);   // 데드 노트는 한 음씩 익히기·판정에서 건너뜀
   const parts = r.bars > 1 ? [["all", "전체"], ...Array.from({ length: r.bars }, (_, b) => [String(b), `${b + 1}마디`])] : [["all", "전체"]];
   const section = () => (st.part === "all" ? noteIdx : noteIdx.filter(i => Math.floor(r.events[i].at / 48) === Number(st.part)));
   const p = playerOf(lick);
@@ -235,7 +235,7 @@ function mountOne(container, api, switchTo, show) {
     later(() => {
       if (!playing || !scoring()) return;
       ev.prompt({ ...followTarget(label), ref: scoreRef(`lick:${lick.id}:${st.key}`, `릭 ${lick.id} · ${r.title}`, r.events, { chords: r.chords, ticks: r.ticks, flats: [5, 10, 3, 8, 1, 6].includes(r.key) }) });
-      r.events.forEach((e, i) => { if (!e.rest) ev.expect(`${Math.floor(e.at / 48) + 1}마디 ${Math.floor((e.at % 48) / 12) + 1}박 ${evNoteName(eventMidis(e)[0]).replace(/-?\d+$/, "")}`, startAt + beatAt(r, e.at) * spb, { midis: eventMidis(e), i }); });
+      r.events.forEach((e, i) => { if (!e.rest && !e.dead) ev.expect(`${Math.floor(e.at / 48) + 1}마디 ${Math.floor((e.at % 48) / 12) + 1}박 ${evNoteName(eventMidis(e)[0]).replace(/-?\d+$/, "")}`, startAt + beatAt(r, e.at) * spb, { midis: eventMidis(e), i }); });
     }, (promptAt - now) * 1000);
     const nBars = Math.ceil(r.ticks / 48);
     const endT = startAt + nBars * 4 * spb;

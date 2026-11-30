@@ -227,7 +227,7 @@ export const LickBacking = {
             if (bar === plan.bars && api.eval) {
               api.eval.prompt(followTarget(`${r.id} 응답`));
               const spb = 60 / st.bpm;
-              r.events.forEach((e, i) => { if (e.notes && e.notes.length) api.eval.expect(`${i + 1}번째 음`, time + (e.at / 12) * spb, { midis: [...e.notes.map(n => midiAt(n.s, n.f)), ...Array.from({ length: Math.ceil(e.bend || 0) }, (_, k) => midiAt(e.notes[0].s, e.notes[0].f) + k + 1)] }); });
+              r.events.forEach((e, i) => { if (e.notes && e.notes.length && !e.dead) api.eval.expect(`${i + 1}번째 음`, time + (e.at / 12) * spb, { midis: [...e.notes.map(n => midiAt(n.s, n.f)), ...Array.from({ length: Math.ceil(e.bend || 0) }, (_, k) => midiAt(e.notes[0].s, e.notes[0].f) + k + 1)] }); });
             }
           },
           onBar: (bar, loop) => {

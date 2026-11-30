@@ -25,7 +25,7 @@ export const scaleNameOf = id => (EXTRA_SCALES[id] || SCALES[id]).name;
 const SUB_LEVEL = Object.fromEntries(LICK_LEVELS.flatMap(l => l.subs.map(([id]) => [id, l.id])));
 export const USE_NAMES = { f: "필인", i: "인트로", c: "클라이맥스", t: "턴어라운드", e: "엔딩", l: "라인", r: "리프", a: "아르페지오" };
 export const FEEL_NAMES = { straight: "스트레이트", shuffle: "셔플", triplet: "셋잇단" };
-export const TECH_NAMES = { b: "벤딩", r: "릴리스", h: "해머온", p: "풀오프", sl: "슬라이드", "~": "비브라토", ds: "더블스톱", c: "경과음", g: "꾸밈음 슬라이드" };
+export const TECH_NAMES = { b: "벤딩", r: "릴리스", h: "해머온", p: "풀오프", sl: "슬라이드", "~": "비브라토", ds: "더블스톱", c: "경과음", g: "꾸밈음 슬라이드", X: "데드 노트", T: "태핑" };
 
 // "2-8+1-8:eb2~" → { notes:[{s,f}], dur, bend, rel, h, p, sl, vib, chrom, rest }
 export function parseToken(tok) {
@@ -48,6 +48,9 @@ export function parseToken(tok) {
   if (take(/p/)) ev.p = true;
   if (take(/~/)) ev.vib = true;
   if (take(/c/)) ev.chrom = true;
+  // v2.16.0: X = 데드 노트(음 높이 없이 "틱", 레이크도 이것으로), T = 오른손 태핑
+  if (take(/X/)) ev.dead = true;
+  if (take(/T/)) ev.tap = true;
   if (rest) throw new Error(`기법 해석 불가: ${tok}`);
   ev.notes = ev.rest ? [] : pos.split("+").map(x => { const [s, f] = x.split("-").map(Number); return { s, f }; });
   return ev;
@@ -137,6 +140,7 @@ export function validate(l) {
   let prev = null;
   for (const e of l.events) {
     if (e.rest) { prev = null; continue; }
+    if (e.dead) { prev = null; continue; }   // 데드 노트는 음 높이가 없어 스케일·연결 검사 제외
     const ch = chordAt(l.chords, e.at);
     const root = ch ? ch.root : l.key;
     const allowed = new Set(stepsOf(ch ? ch.scale : l.scale).map(x => mod(root + x)));
@@ -176,7 +180,7 @@ export function realize(l, toKey = l.key) {
   const chords = l.chords.map(c => ({ ...c, root: mod(c.root + shiftK), name: renameChord(c.name, c.root, mod(c.root + shiftK)) }));
   const events = l.events.map(e => ({ ...e, notes: e.notes.map(n => ({ s: n.s, f: n.f + d })) }));
   const notes = [];
-  for (const e of events) for (const n of e.notes) {
+  for (const e of events) if (!e.dead) for (const n of e.notes) {
     const midi = midiOf(n.s, n.f);
     const ch = chordAt(chords, e.at);
     const lab = m => ({ deg: DEG_GENERIC[mod(m - toKey)], cdeg: ch ? degreeLabel(m - ch.root, ch) : null });
@@ -207,7 +211,7 @@ export function realize(l, toKey = l.key) {
   const techs = new Set();
   for (const e of events) {
     if (e.bend) techs.add("b"); if (e.rel) techs.add("r"); if (e.h) techs.add("h"); if (e.p) techs.add("p");
-    if (e.sl) techs.add("sl"); if (e.grace) techs.add("g"); if (e.vib) techs.add("~"); if (e.notes.length > 1) techs.add("ds"); if (e.chrom) techs.add("c");
+    if (e.sl) techs.add("sl"); if (e.grace) techs.add("g"); if (e.vib) techs.add("~"); if (e.notes.length > 1) techs.add("ds"); if (e.chrom) techs.add("c"); if (e.dead) techs.add("X"); if (e.tap) techs.add("T");
   }
   return {
     ...l, key: toKey, delta: d, events, chords, notes, techs: [...techs],
@@ -260,10 +264,10 @@ export function difficultyParts(l) {
   }
   const penta = (minorLike(l.scale) ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9]).map(x => mod(l.key + x));
   let outN = 0;
-  for (const e of evs) for (const n of e.notes) if (!penta.includes(mod(midiOf(n.s, n.f)))) outN++;
+  for (const e of evs) if (!e.dead) for (const n of e.notes) if (!penta.includes(mod(midiOf(n.s, n.f)))) outN++;
   const outside = outN === 0 ? 0 : outN <= 2 ? 1 : 2;
   const t = new Set();
-  for (const e of evs) { if (e.bend) t.add("b"); if (e.rel) t.add("r"); if (e.h) t.add("h"); if (e.p) t.add("p"); if (e.sl) t.add("sl"); if (e.grace) t.add("g"); if (e.vib) t.add("~"); if (e.notes.length > 1) t.add("ds"); }
+  for (const e of evs) { if (e.bend) t.add("b"); if (e.rel) t.add("r"); if (e.h) t.add("h"); if (e.p) t.add("p"); if (e.sl) t.add("sl"); if (e.grace) t.add("g"); if (e.vib) t.add("~"); if (e.notes.length > 1 && !e.dead) t.add("ds"); if (e.dead) t.add("X"); if (e.tap) t.add("T"); }
   const tech = t.size <= 1 ? 0 : t.size <= 3 ? 1 : 2;
   const total = length + count + rhythm + outside + tech;
   return { length, count, rhythm, outside, tech, total, level: total <= 3 ? 1 : total <= 6 ? 2 : 3 };

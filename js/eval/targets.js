@@ -34,7 +34,7 @@ export function beatLabel(at, bar = null) {
 }
 // 릭 이벤트(realize 결과·옮긴 릭) → 순서 대상. 겹음은 맨 위 음, 벤딩은 올라가는 음까지 인정
 export function lickSeq(label, events, octaveFree = true) {
-  const ev = events.filter(e => !e.rest && e.notes && e.notes.length);
+  const ev = events.filter(e => !e.rest && !e.dead && e.notes && e.notes.length);   // 데드 노트는 음 높이가 없어 판정 제외
   const midis = ev.map(e => midiAt(e.notes[0].s, e.notes[0].f));
   const alts = ev.map((e, i) => {
     const m = midis[i], b = Math.max(0, Math.ceil(e.bend || 0));

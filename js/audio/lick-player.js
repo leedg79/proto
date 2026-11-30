@@ -19,6 +19,7 @@ export async function playLick(lick, bpm = 80, { onEvent, countIn = 0, click = f
   if (!keep) stopLick();
   await unlockAudio();
   await loadInstrument("guitar");
+  if (lick.events.some(e => e.dead)) await loadInstrument("muted").catch(() => {});
   const ctx = getAudioContext();
   const spb = 60 / bpm;
   const pre = startAt != null ? startAt - countIn * spb : ctx.currentTime + 0.12;
@@ -33,10 +34,13 @@ export async function playLick(lick, bpm = 80, { onEvent, countIn = 0, click = f
     const t = start + at(e.at) * spb;
     const end = start + at(e.at + e.dur) * spb;
     const dur = Math.max(0.06, (end - t) * (e.rest ? 1 : 0.96));
-    if (!e.rest && !silent) {
+    if (!e.rest && !silent && e.dead) {
+      // 데드 노트: 뮤트 녹음으로 짧게 "틱"(줄마다)
+      for (const n of e.notes) { const s = playNote("muted", TUNING[n.s - 1] + n.f, t, Math.min(dur, 0.09), { gain: 0.7, rel: 0.02 }); if (s) srcs.push(s); }
+    } else if (!e.rest && !silent) {
       for (const n of e.notes) {
         const midi = TUNING[n.s - 1] + n.f;
-        const opts = { gain: e.notes.length > 1 ? 0.6 : 0.85, vib: e.vib, soft: e.h || e.p };
+        const opts = { gain: e.notes.length > 1 ? 0.6 : 0.85, vib: e.vib, soft: e.h || e.p || e.tap };
         if (e.bend) opts.bend = e.bend;
         if (e.rel && prev && prev.bend) opts.release = prev.bend;
         if (e.sl && prev && !prev.rest) opts.slideFrom = TUNING[prev.notes[0].s - 1] + prev.notes[0].f;

@@ -17,7 +17,7 @@ const MAX_TICKS = 4 * 48;
 
 function toToken(e) {
   const pos = e.rest ? "-" : e.notes.map(n => `${n.s}-${n.f}`).join("+");
-  return `${pos}:${CODE[e.dur]}${e.bend ? "b" + e.bend : ""}${e.sl ? "sl" : ""}${e.rel ? "r" : ""}${e.h ? "h" : ""}${e.p ? "p" : ""}${e.vib ? "~" : ""}${e.chrom ? "c" : ""}`;
+  return `${pos}:${CODE[e.dur]}${e.bend ? "b" + e.bend : ""}${e.sl ? "sl" : ""}${e.rel ? "r" : ""}${e.h ? "h" : ""}${e.p ? "p" : ""}${e.vib ? "~" : ""}${e.chrom ? "c" : ""}${e.dead ? "X" : ""}${e.tap ? "T" : ""}`;
 }
 const blank = () => ({ id: null, name: "", scale: "minor-penta", key: 9, use: "f", feel: "straight", events: [] });
 

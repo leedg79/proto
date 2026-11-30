@@ -137,7 +137,8 @@ export function scoreSvg(el, events, { chords = [], ticks = BAR, flats = false, 
       if (staff) {
         if (isRest) sn = new V.StaveNote({ keys: ["b/4"], duration: code + "r" });
         else {
-          const keys = e.notes.map(n => keyOf(TUNING[n.s - 1] + n.f, flats));
+          // 데드 노트는 X 머리(음 자리는 그 줄·프렛 높이)
+          const keys = e.notes.map(n => keyOf(TUNING[n.s - 1] + n.f, flats) + (e.dead ? "/x2" : ""));
           const order = keys.map((k, i) => [k, TUNING[e.notes[i].s - 1] + e.notes[i].f]).sort((a, c) => a[1] - c[1]).map(a => a[0]);
           sn = new V.StaveNote({ keys: order, duration: code, auto_stem: true });
           if (code.endsWith("d")) V.Dot.buildAndAttach([sn], { all: true });
@@ -156,7 +157,8 @@ export function scoreSvg(el, events, { chords = [], ticks = BAR, flats = false, 
       if (tab) {
         if (isRest || x2.cont) tn = new V.GhostNote({ duration: code });
         else {
-          tn = new V.TabNote({ positions: e.notes.map(n => ({ str: n.s, fret: n.f })), duration: code });
+          tn = new V.TabNote({ positions: e.notes.map(n => ({ str: n.s, fret: e.dead ? "X" : n.f })), duration: code });
+          if (e.tap) tn.addModifier(new V.Annotation("T").setFont("Arial", 11, "bold").setVerticalJustification(V.Annotation.VerticalJustify.TOP), 0);
           if (e.bend) tn.addModifier(new V.Bend(e.bend === 0.5 ? "1/4" : e.bend === 1 ? "1/2" : e.bend === 2 ? "Full" : "1 1/2"), 0);
           // 꾸밈음: TAB에도 출발 프렛을 작은 꾸밈 숫자로, 그 줄 위치에 + 이음줄. 위에 sl.·h·p 표시
           if (e.grace) {

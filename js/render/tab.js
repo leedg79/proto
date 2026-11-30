@@ -44,7 +44,7 @@ function tabRow(events, { chords = [], ticks = 48, active = -1, last = true } = 
     if (e.rest) { o += `<text x="${x}" y="${yOf(3.5) + 5}" font-size="16" text-anchor="middle" fill="#5f6c80">·</text>`; prev = null; return; }
     const on = (e._i ?? i) === active;
     for (const n of e.notes) {
-      const y = yOf(n.s), label = String(n.f);
+      const y = yOf(n.s), label = e.dead ? "×" : String(n.f);
       const bw = label.length > 1 ? 21 : 13;
       o += `<rect x="${x - bw / 2}" y="${y - 10}" width="${bw}" height="20" rx="3" fill="${on ? "#ffcf5c" : "#0f151f"}"/>`;
       o += `<text x="${x}" y="${y + 6}" font-size="17" font-weight="700" text-anchor="middle" fill="${on ? "#1d1600" : e.chrom ? "#ffb86b" : "#e7edf4"}" data-ev="${e._i ?? i}">${label}</text>`;
@@ -60,6 +60,7 @@ function tabRow(events, { chords = [], ticks = 48, active = -1, last = true } = 
       o += `<text x="${x - 19}" y="${y + 4}" font-size="10" text-anchor="middle" fill="${e.graceHP ? "#c9a0ff" : "#ff9f43"}">${n.f + e.grace}</text>`;
       o += e.graceHP ? `<text x="${x - 11}" y="${y - 7}" font-size="9" text-anchor="middle" fill="#c9a0ff">${up ? "h" : "p"}</text>` : `<line x1="${x - 14}" y1="${y + (up ? 4 : -4)}" x2="${x - 9}" y2="${y + (up ? -4 : 4)}" stroke="#ff9f43" stroke-width="1.4"/>`;
     }
+    if (e.tap) o += `<text x="${x}" y="${y0 - 14}" font-size="12" font-weight="700" text-anchor="middle" fill="#ffcf5c">T</text>`;
     if (e.rel) o += `<text x="${x}" y="${y0 - 12}" font-size="11" text-anchor="middle" fill="#a6f36b">R</text>`;
     if ((e.h || e.p || e.sl) && prev) {
       const px = xOf(prev.at);

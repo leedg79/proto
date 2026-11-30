@@ -197,7 +197,7 @@ export const GENRE_OF = l => {
 export const phrasePool = topics => { const t = topics && topics.length ? topics : ["blues", "rock", "funk", "jazz"]; return LICKS.filter(l => t.includes(GENRE_OF(l))); };
 // 판정할 음: 쉼표 빼고 이벤트마다 가장 높은 음(겹음은 윗음)
 export function phraseTargets(l, maxNotes = 0) {
-  const ev = l.events.filter(e => !e.rest && e.notes.length && !e.rel);
+  const ev = l.events.filter(e => !e.rest && !e.dead && e.notes.length && !e.rel);
   const cut = maxNotes > 0 ? ev.slice(0, maxNotes) : ev;
   return cut.map(e => ({ midi: Math.max(...e.notes.map(n => TUNING[n.s - 1] + n.f)), at: e.at, ev: e }));
 }
