@@ -28,7 +28,7 @@ function later(ctx, time, fn) {
 }
 
 // o: { bpm, loopBars, countIn(박, 기본 4), barEvents(bar, loop) → 이벤트, swing, click, backing: { prog | custom, key, style } | null, noBass,
-//      inst, grid(화면 칸 수), maxLoops, onCount(남은 박), onBar(bar, loop), onStep(bar, step, loop), onEvent(e), onEnd() }
+//      gap(2마디 클릭 → 2마디 무음), inst, grid(화면 칸 수), maxLoops, onCount(남은 박), onBar(bar, loop), onStep(bar, step, loop), onEvent(e), onEnd() }
 export async function startRhythm(o) {
   stopRhythm();
   await unlockAudio();
@@ -59,7 +59,9 @@ export async function startRhythm(o) {
       return;
     }
     if (beat === 0) { cache = o.barEvents(bar, loop) || []; later(ctx, time, () => o.onBar && o.onBar(bar, loop)); }
-    if (o.click) drum("click", time, beat === 0 ? 0.9 : 0.55, bus(ctx, "click"));
+    // 클릭 빼기(gap): 2마디 듣고 2마디는 클릭·반주 없이(속으로 박 유지)
+    const silent = o.gap && barAbs % 4 >= 2;
+    if (o.click && !silent) drum("click", time, beat === 0 ? 0.9 : 0.55, bus(ctx, "click"));
     const per = Math.max(1, (o.grid || 8) / 4);
     for (let k = 0; k < per; k++) {
       const t = time + (pos(beat + k / per) - beat) * spb;
@@ -73,7 +75,7 @@ export async function startRhythm(o) {
       if (o.onEvent) later(ctx, t, () => o.onEvent(e, bar, loop));
       if (o.onSchedule) o.onSchedule(e, bar, loop, t);
     }
-    if (song) {
+    if (song && !silent) {
       const sb = b % song.beats, band = bus(ctx, "band");
       for (const e of song.events) {
         if (e.beat < sb || e.beat >= sb + 1) continue;

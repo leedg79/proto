@@ -181,7 +181,7 @@ test("학습 주제: 목록·기록·일간 집계", async () => {
   assert.deepEqual(topicsFor("scales", "md", "mode-switch").map(t => t.id), ["ionian", "dorian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian"]);
   assert.equal(topicsFor("scales", "ct", "start-note").length, 6);
   assert.equal(topicsFor("chords", "c5", "voicing-switch")[0].name, "메이저 ii–V–I");
-  assert.equal(topicsFor("rhythm", "r2", "fingerstyle").length, 2);
+  assert.equal(topicsFor("rhythm", "r1", "strum-pattern").length, 17);   // v2.15.0 패턴 익히기 = 스트로크 8 + 컴핑 4 + 핑거 2 + 퍼커시브 3
   assert.deepEqual(topicsFor("notes", "n1", "note-finder"), []);
   assert.deepEqual(topicsFor("chords", "c1", "chord-dictionary"), []);
   assert.equal(topicLabel("chords", "c1", "random-chord", ["open", "power"]), "오픈 코드 + 파워 코드");

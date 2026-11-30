@@ -22,9 +22,10 @@ export function rhythmSvg(el, p, { active = -1, arrows = true, chords = [], widt
     const stave = new V.Stave(10, y, width - 20);
     if (b === 0) stave.addClef("percussion").addTimeSignature("4/4");
     stave.setContext(ctx).draw();
+    if (b === 0 && p.grid === 12) { ctx.save(); ctx.setFont("Arial", 13, "bold"); ctx.fillText("셋잇단 (한 박 = 3칸)", width - 160, y + 4); ctx.restore(); }
     if (b === 0 && p.opts.swing) { ctx.save(); ctx.setFont("Arial", 13, "bold"); ctx.fillText("Shuffle (♪♪ = 길게·짧게)", width - 190, y + 4); ctx.restore(); }
     if (chords[b]) { ctx.save(); ctx.setFont("Arial", 15, "bold"); ctx.fillText(chords[b], stave.getNoteStartX(), y + 4); ctx.restore(); }
-    const notes = [], ties = [], labels = [];
+    const notes = [], ties = [], labels = [], tripGroups = new Map();
     for (const it of list) {
       let n;
       if (it.type === "rest") n = new V.StaveNote({ keys: ["b/4"], duration: it.code + "r" });
@@ -47,14 +48,18 @@ export function rhythmSvg(el, p, { active = -1, arrows = true, chords = [], widt
         }
       }
       notes.push(n);
+      // 셋잇단: 같은 박의 셋잇단 조각을 묶어 "3"
+      if (it.trip) { const g = tripGroups.get(it.beat) || []; g.push(n); tripGroups.set(it.beat, g); }
       if (it.type !== "rest") tagged.push([n, it.step]);
       prev = { n, type: it.type, bar: b };
     }
+    const tuplets = [...tripGroups.values()].map(g => new V.Tuplet(g, { num_notes: 3, notes_occupied: 2, bracketed: g.some(x => x.isRest()) }));
     const voice = new V.Voice({ num_beats: 4, beat_value: 4 }).setMode(V.Voice.Mode.SOFT).addTickables(notes);
     new V.Formatter().joinVoices([voice]).format([voice], width - 20 - (b === 0 ? 90 : 30));
     const beams = V.Beam.generateBeams(notes.filter(x => !x.isRest()), { groups: [new V.Fraction(1, 4)], stem_direction: 1 });
     voice.draw(ctx, stave);
     beams.forEach(bm => bm.setContext(ctx).draw());
+    tuplets.forEach(t => { try { t.setContext(ctx).draw(); } catch (_) {} });
     ties.forEach(t => { try { t.setContext(ctx).draw(); } catch (_) {} });
     // 화살표·P.M.·B는 오선 아래에 직접 씀
     const ly = stave.getYForLine(4) + 26;

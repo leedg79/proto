@@ -6,6 +6,7 @@ import { getAudioContext } from "../audio/context.js";
 import { getSetting } from "../core/storage.js";
 import { yin, nearestNote, chroma, dbToMag } from "./pitch-core.js";
 import * as E from "./eval-core.js";
+import { ReleaseDetector } from "../audio/onset-core.js";
 
 let on = false;
 let cur = null;          // 진행 중 시도
@@ -45,10 +46,12 @@ function record(r) {
 const timed = c => c && (c.target.kind === "timing" || c.target.kind === "follow");
 let sched = [];
 let closeTimer = null;
+let schedCuts = [];
 function withExpected(c, until = Infinity) {
   if (!timed(c)) return c;
   const ex = sched.filter(e => e.t >= c.t0 - 0.05 && e.t < until);
-  return { ...c, expected: ex };
+  const cuts = schedCuts.filter(e => e.t >= c.t0 - 0.05 && e.t < until);
+  return { ...c, expected: ex, cuts };
 }
 function flushClosing() { if (closeTimer) { clearTimeout(closeTimer.id); const c = closeTimer.c; closeTimer = null; if (c && !c.reported) { const keep = cur; cur = withExpected(c, c.until); settle(); cur = keep; } } }
 export function prompt(target) {
@@ -111,6 +114,11 @@ export function expect(label = "", t = null, extra = {}) {
   const last = sched[sched.length - 1];
   if (last && Math.abs(last.t - tt) < 0.03) return;   // 같은 순간에 여러 줄(핑거링·화음)은 어택 1번
   sched.push({ t: tt, label, ...extra });
+}
+// 끊어야 할 순간(음 길이 연습): t = 오디오 시각
+export function expectCut(t, extra = {}) {
+  if (!on) return;
+  schedCuts.push({ t, ...extra });
 }
 // 따라 치기 중간 결과: [from, to) 시각의 기대음마다 { i, ok, why } (마디 끝 빨간 표시용, 기록 없음)
 export function followPeek(from, to) {
@@ -182,6 +190,14 @@ function onOnset(t) {
   cur = { ...E.feedOnset(cur, t - lat), reported: false };
 }
 
+function onRelease(t) {
+  const lat = getSetting("tech.latency", 0.06);
+  if (closeTimer) closeTimer.c = { ...E.feedRelease(closeTimer.c, t - lat), reported: false };
+  if (!cur || cur.reported || cur.target.kind !== "timing") return;
+  cur = { ...E.feedRelease(cur, t - lat), reported: false };
+}
+let rel = null;
+
 // ── 마이크 ──
 const micOpts = () => {
   const ratio = { low: 6, mid: 4, high: 2.8 }[getSetting("tech.sens", "mid")] || 4;
@@ -203,7 +219,8 @@ function attach() {
   analyser.smoothingTimeConstant = 0;
   m.src.connect(analyser);
   if (offListen) offListen();
-  offListen = listen({ onOnset });
+  rel = new ReleaseDetector({ floor: getSetting("tech.floor", 2e-6) });
+  offListen = listen({ onOnset, onEnergy: (t, e) => { const d = rel.push(t, e); if (d != null) onRelease(d); } });
   attached = m;
   return true;
 }
@@ -248,7 +265,7 @@ export function disable({ keepMic = false } = {}) {
   flushClosing();
   settleGrace();
   if (cur && !cur.reported && on) { cur = withExpected(cur, Infinity); settle(); }
-  sched = [];
+  sched = []; schedCuts = [];
   cur = null;
   on = false;
   if (poll) clearInterval(poll); poll = null;
@@ -269,6 +286,7 @@ export const _test = {
   note: midi => onNote(midi, now()),
   chroma: ch => onChroma(ch, now(), true),
   onset: (t = null) => onOnset((t ?? now()) + getSetting("tech.latency", 0.06)),
+  release: (t = null) => onRelease((t ?? now()) + getSetting("tech.latency", 0.06)),
   enableFake() { on = true; if (pendingTarget) prompt(pendingTarget); emit("평가 켜짐(테스트)"); },
   grace: () => settleGrace(),
   current: () => (cur ? withExpected(cur, Infinity) : null),

@@ -19,11 +19,12 @@ import { noteName as evNoteName } from "../../eval/eval-core.js";
 const store = makeStore("fretlab:lk1one");
 export const clearFinder = () => store.clear();
 
-const MODES = [["solo", "혼자 익히기"], ["tempo", "박자 맞춰 치기"]];
+// v2.15.0: 세션 안 탭으로 바꿈. tempo = 혼자 치기(시범 소리 없이 판정), along = 같이 치기(시범 소리와 함께 판정)
+const MODES = [["solo", "혼자 익히기"], ["along", "같이 치기"], ["tempo", "혼자 치기"]];
+const MODE_NAME = { solo: "혼자 익히기", along: "같이 치기", tempo: "혼자 치기" };
 const ONOFF_MIC = [["on", "켜기"], ["off", "끄기"]];
 const SCORE = [["on", "판정·기록"], ["off", "판정 안 함"]];
 const KEYS = [["orig", "원래 키"], ["random", "무작위 키"]];
-const DEMO = [["on", "기타 소리 같이"], ["off", "클릭만"]];
 const RUNS_PER_UNIT = 3, PASSES_PER_UNIT = 2;
 
 export const pickedLick = () => lickById(getSetting("lk1.pick", "")) || null;
@@ -40,18 +41,17 @@ export function settingsHtml() {
   const l = pickedLick();
   return `
     ${lickLine(l)}
-    <div class="field" style="margin-top:14px"><label>연습 방식</label>${segHtml("lk1Mode", MODES, getSetting("lk1.mode", "solo"))}
-      <p class="muted small" style="margin:6px 0 0">혼자 익히기 = 박자와 상관없이 악보를 보며 한 음씩 손가락 익히기 · 박자 맞춰 치기 = 클릭에 맞춰 반복 연주</p></div>
+    <div class="field" style="margin-top:14px"><label>처음 연습 방식</label>${segHtml("lk1Mode", MODES, getSetting("lk1.mode", "solo"))}
+      <p class="muted small" style="margin:6px 0 0">혼자 익히기 = 박자 없이 한 음씩 · 같이 치기 = 클릭과 시범 소리에 맞춰 연주 · 혼자 치기 = 클릭만 듣고 연주. 연습 화면 위 탭으로 언제든 바꿀 수 있음</p></div>
     <div class="field" style="margin-top:14px"><label>마이크</label>${segHtml("lk1Mic", ONOFF_MIC, getSetting("eval.on", !window.__fretlabMicDefaultOff) ? "on" : "off")}
-      <p class="muted small" style="margin:6px 0 0">혼자 익히기에서 켜 두면 맞는 음을 칠 때 다음 음으로 넘어감(틀려도 기록 안 함)</p></div>
-    <div class="field" style="margin-top:14px"><label>판정 (박자 맞춰 치기)</label>${segHtml("lk1Score", SCORE, getSetting("lk1.score", "on"))}</div>
+      <p class="muted small" style="margin:6px 0 0">연습 화면 위 마이크 버튼으로도 켜고 끔(같은 설정). 혼자 익히기에서는 맞는 음을 칠 때 다음 음으로 넘어감</p></div>
+    <div class="field" style="margin-top:14px"><label>판정 (같이 치기·혼자 치기)</label>${segHtml("lk1Score", SCORE, getSetting("lk1.score", "on"))}</div>
     <div class="field" style="margin-top:14px"><label for="lk1BpmR">BPM <b id="lk1BpmOut">${getSetting("lk1.bpm", 60)}</b></label><input id="lk1BpmR" type="range" min="30" max="220" step="1" value="${getSetting("lk1.bpm", 60)}">
       <p class="muted small" style="margin:6px 0 0">박자 맞춰 치기 속도와 "릭 듣기" 속도. 연습 화면의 −5/+5로도 바꿀 수 있음</p></div>
-    <div class="field" style="margin-top:14px"><label>키</label>${segHtml("lk1Key", KEYS, getSetting("lk1.key", "orig"))}</div>
-    <div class="field" style="margin-top:14px"><label>시범 소리 (박자 맞춰 치기)</label>${segHtml("lk1Demo", DEMO, getSetting("lk1.demo", "on"))}</div>`;
+    <div class="field" style="margin-top:14px"><label>키</label>${segHtml("lk1Key", KEYS, getSetting("lk1.key", "orig"))}</div>`;
 }
 export function bindSettings(root) {
-  ["lk1Mode", "lk1Mic", "lk1Score", "lk1Key", "lk1Demo"].forEach(id => bindPicker(root, id));
+  ["lk1Mode", "lk1Mic", "lk1Score", "lk1Key"].forEach(id => bindPicker(root, id));
   const r = root.querySelector("#lk1BpmR");
   if (r) r.oninput = () => { root.querySelector("#lk1BpmOut").textContent = r.value; };
 }
@@ -59,14 +59,16 @@ export function readSettings(root) {
   const pick = (id, list, def) => { const v = readSel(root, id, "v"); return list.some(([k]) => k === v) ? v : def; };
   const o = {
     lickId: getSetting("lk1.pick", ""),
-    mode: pick("lk1Mode", MODES, "solo"), mic: pick("lk1Mic", ONOFF_MIC, "on"),
-    score: pick("lk1Score", SCORE, "on"), key: pick("lk1Key", KEYS, "orig"), demo: pick("lk1Demo", DEMO, "on")
+    mode: pick("lk1Mode", MODES, "solo"),
+    score: pick("lk1Score", SCORE, "on"), key: pick("lk1Key", KEYS, "orig")
   };
+  // 마이크는 세션 옵션에 넣지 않고 공용 설정(eval.on)만 바꿈 → 세션 바 마이크 버튼과 같은 값(옵션이 버튼 값을 덮어쓰지 않게)
+  const mic = pick("lk1Mic", ONOFF_MIC, "on");
   const r = root.querySelector("#lk1BpmR");
   o.bpm = Math.max(30, Math.min(220, Number(r ? r.value : getSetting("lk1.bpm", 60)) || 60));
   setSetting("lk1.bpm", o.bpm);
-  setSetting("lk1.mode", o.mode); setSetting("lk1.score", o.score); setSetting("lk1.key", o.key); setSetting("lk1.demo", o.demo);
-  setSetting("eval.on", o.mic === "on");
+  setSetting("lk1.mode", o.mode); setSetting("lk1.score", o.score); setSetting("lk1.key", o.key);
+  setSetting("eval.on", mic === "on");
   return o;
 }
 
@@ -99,7 +101,9 @@ function mountOne(container, api, switchTo, show) {
   const persist = () => store.save(s0.id, st);
   const r = realize(lick, st.key);
   const ev = api.eval;
-  const mode = o.mode === "tempo" ? "tempo" : "solo";
+  const modeOf = m => (m === "tempo" || m === "along" ? m : "solo");
+  const mode = modeOf(st.mode || o.mode);
+  const tempoMode = mode !== "solo";
   const running = () => { const s = api.getActive(); return !!s && s.status === "running"; };
   const noteIdx = r.events.map((e, i) => (e.rest ? -1 : i)).filter(i => i >= 0);
   const parts = r.bars > 1 ? [["all", "전체"], ...Array.from({ length: r.bars }, (_, b) => [String(b), `${b + 1}마디`])] : [["all", "전체"]];
@@ -114,7 +118,8 @@ function mountOne(container, api, switchTo, show) {
         <button class="btn small" id="l1NextLick" type="button" ${pos >= 0 && pos < list.length - 1 ? "" : "disabled"}>다음 릭 ›</button>
       </div>
       <div class="nf-meta"><span></span><span id="l1Prog"></span></div>
-      <div class="lk1-title"><b>${esc(r.title)}</b><small class="muted">${p ? `${esc(p.name)} · ` : ""}${esc(DIFF_NAMES[lickDifficulty(lick)])} · ${mode === "solo" ? "혼자 익히기" : "박자 맞춰 치기"}</small></div>
+      <div class="lk1-title"><b>${esc(r.title)}</b><small class="muted">${p ? `${esc(p.name)} · ` : ""}${esc(DIFF_NAMES[lickDifficulty(lick)])} · ${MODE_NAME[mode]}</small></div>
+      ${segHtml("l1Tabs", MODES, mode)}
       <div class="tab-wrap score-wrap" id="l1Score" data-key="${st.key}"></div>
       <div class="fretboard" id="l1Board"></div>
       ${mode === "solo" ? `<div class="lk1-now" id="l1Now"></div>` : `<div class="lk1-now" id="l1State">정지</div>`}
@@ -142,7 +147,7 @@ function mountOne(container, api, switchTo, show) {
           <button type="button" data-bpm="5">+5</button>
         </div></div>`}
       </div>
-      <p class="muted small nf-foot">${mode === "solo" ? "박자와 상관없이 한 음씩 손가락을 익힘. 마이크가 켜져 있으면 맞는 음을 칠 때 다음 음으로 넘어감" : "준비 4박 → 릭 → 준비 4박 → 릭 순서로 반복. 판정이 켜져 있으면 음마다 박자와 음 높이를 봄"}${lick.note ? ` · ${esc(lick.note)}` : ""}</p>
+      <p class="muted small nf-foot">${mode === "solo" ? "박자와 상관없이 한 음씩 손가락을 익힘. 마이크가 켜져 있으면 맞는 음을 칠 때 다음 음으로 넘어감" : `준비 4박 → 릭 → 준비 4박 → 릭 순서로 반복${mode === "along" ? "(시범 기타 소리와 함께)" : "(클릭만)"}. 마이크와 판정이 켜져 있으면 음마다 박자와 음 높이를 보고 통과 ${PASSES_PER_UNIT}번 = 완료 1회`}${lick.note ? ` · ${esc(lick.note)}` : ""}</p>
     </div>`;
   const $ = s => container.querySelector(s);
 
@@ -184,6 +189,7 @@ function mountOne(container, api, switchTo, show) {
     const nm = r.notes.find(n => n.at === e.at);
     $("#l1Now").innerHTML = `<b>${st.cur + 1}/${sec.length}</b> 다음 음: ${esc(ns)}${nm ? ` · ${esc(nm.deg)}${e.bend ? ` → ${e.bend === 1 ? "반음" : e.bend === 2 ? "온음" : "1음반"} 벤딩` : ""}` : ""}`;
     $("#l1Prev").disabled = st.cur === 0;
+    if (ev && ev.isOn && ev.isOn()) ev.info(`마이크로 듣는 중 · 기다리는 음 ${ns}`);
     drawProg();
   }
   function advance() {
@@ -229,7 +235,7 @@ function mountOne(container, api, switchTo, show) {
     const spb = 60 / st.bpm;
     const now = ctx.currentTime;
     const label = `${lick.id} · ${st.bpm} BPM`;
-    playLick(r, st.bpm, { countIn: 4, click: true, silent: o.demo === "off", startAt, keep: !first, onEvent: i => { if (i >= 0 && playing) paint(i); } })
+    playLick(r, st.bpm, { countIn: 4, click: true, silent: mode === "tempo", startAt, keep: !first, onEvent: i => { if (i >= 0 && playing) paint(i); } })
       .catch(err => { api.toast("소리를 낼 수 없음: " + err.message); stop(); });
     const promptAt = Math.min(startAt - 0.15, Math.max(startAt - 2 * spb, prevEnd != null ? prevEnd + 0.75 : 0));
     later(() => {
@@ -319,6 +325,11 @@ function mountOne(container, api, switchTo, show) {
     paint(-1); drawProg();
   }
   const goLick = d => { const id = list[pos + d]; if (!id) return; persist(); show(id); };
+  // 연습 방식 탭: 지금 릭 그대로 방식만 바꿈
+  $("#l1Tabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-v]"); if (!b || b.dataset.v === mode) return;
+    stop(); st = { ...st, mode: b.dataset.v }; setSetting("lk1.mode", b.dataset.v); persist(); show(lick.id);
+  });
   $("#l1PrevLick").onclick = () => goLick(-1);
   $("#l1NextLick").onclick = () => goLick(1);
   const watch = setInterval(() => { if (playing && !running()) stop(); }, 300);

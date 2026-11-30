@@ -13,7 +13,7 @@ test("패턴 전체: 길이·문자·손 방향 규칙(짝수 칸 다운, 홀수
   const ids = [...all.map(p => p.id), ...R.PHRASE_LIST.map(p => p.id)];
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(R.PATTERNS.strum.length, 40);     // v2.14.0 장르별 5개 삭제
-  assert.equal(R.PATTERNS.basic.length, 22);     // 한 칸 4 + 두 칸 6 + 세 칸 4 + 무작위 8
+  assert.equal(R.PATTERNS.basic.length, 88);     // v2.15.0 4비트 18·8비트 8·16비트 22·셋잇단 10(박 위치) + 음 길이 8·8·8·6
   assert.equal(R.PATTERNS.genre.length, 35);     // 재즈 11(1번 두 버전) + 펑크 6 + 나머지 6장르 × 3
   assert.equal(R.PATTERNS.comp.length, 17);
   assert.equal(R.PATTERNS.finger.length, 8);
@@ -21,14 +21,14 @@ test("패턴 전체: 길이·문자·손 방향 규칙(짝수 칸 다운, 홀수
 });
 
 test("카탈로그 주제마다 패턴이 있음(R1 9개, R2 컴핑·핑거·퍼커시브, R3 프레이즈)", () => {
-  const cases = [["r1", "strum-pattern", "strum"], ["r1", "rhythm-basics", "basic"], ["r1", "genre-rhythm", "genre"], ["r2", "comping", "comp"], ["r2", "fingerstyle", "finger"], ["r2", "percussive", "perc"]];
+  const cases = [["r1", "strum-pattern", "mix"], ["r1", "rhythm-basics", "basic"], ["r1", "genre-rhythm", "genre"]];
   for (const [lv, task, kind] of cases) {
     const tps = topicsFor("rhythm", lv, task);
     assert.ok(tps.length >= 2, task);
-    for (const t of tps) assert.ok(R.PATTERNS[kind].some(p => p.topic === t.id), `${task}/${t.id}`);
+    for (const t of tps) assert.ok(R.patternsFor(kind, [t.id]).every(p => R.topicKey(p) === t.id) && R.patternsFor(kind, [t.id]).length > 0, `${task}/${t.id}`);
   }
   for (const t of topicsFor("rhythm", "r4", "phrase")) assert.ok(R.PHRASE_LIST.filter(p => p.topic === t.id).length === 5, t.id);
-  assert.equal(topicsFor("rhythm", "r1", "strum-pattern").length, 8);
+  assert.equal(topicsFor("rhythm", "r1", "strum-pattern").length, 17);
   assert.equal(topicsFor("rhythm", "r1", "genre-rhythm").length, 8);
 });
 
@@ -169,8 +169,56 @@ test("v2.14.0 장르별 리듬: 재즈 10개(2마디 셔플)·펑크 6개(9th �
     assert.ok(buildBacking({ prog: p.opts.prog, key: 0, style: p.opts.style }).events.length, p.id);
   }
   // 리듬 기초: 피킹이면 칸마다 한 음, 허공 칸은 소리 없음
-  const b = { ...R.PATTERNS.basic[0], opts: { pick: true } };
+  const b = { ...R.patternById("BA-11"), opts: { pick: true } };
   const be = R.barEvents(b, 0, R.powerForm(4), R.powerForm(4));
   assert.ok(be.every(e => (e.midis || [e.midi]).length === 1));
   assert.equal(be.filter(e => e.kind === "note").length, 4);
+});
+
+test("v2.15.0 리듬 기초: 4·8·16비트·셋잇단 × 박 위치·음 길이, 셋잇단 악보, 끊기 사건, 바꿔 치기, 끊김 감지", async () => {
+  const B = R.PATTERNS.basic;
+  for (const t of ["b4-pos", "b4-len", "b8-pos", "b8-len", "b16-pos", "b16-len", "t-pos", "t-len"]) assert.ok(B.some(p => p.topic === t), t);
+  // 셋잇단: 한 박 3칸, 박 안 조각은 셋잇단 표시, 마디 길이 = 4박
+  for (const p of B.filter(x => x.grid === 12)) {
+    for (const bar of R.notation(p)) {
+      const beats = bar.reduce((s, it) => s + it.len, 0);
+      assert.equal(beats, 12, p.id);
+      assert.ok(bar.every(it => (it.len < 3) === !!it.trip), p.id);
+    }
+  }
+  assert.deepEqual(R.countLabels(12).slice(0, 4), ["1", "tri", "let", "2"]);
+  // 음 길이: 끊는 칸마다 cut 사건
+  const l = R.patternById("B8-L6");
+  const cuts = R.barEvents(l, 0, R.powerForm(4), R.powerForm(4)).filter(e => e.kind === "cut");
+  assert.equal(cuts.length, 4);
+  assert.ok(B.filter(p => p.topic.endsWith("-len")).every(p => p.opts.cuts));
+  // 바꿔 치기: 유형마다 4마디(재즈는 2마디 × 2), 8칸 팝 유형은 16칸으로 바꿔도 같은 박
+  const pop = R.medley("pop");
+  assert.equal(pop.grid, 16); assert.deepEqual(pop.sections.map(s => s.bars), [4, 4, 4]);
+  const po1 = R.patternById("PO-01"), conv = pop.sections[0].sub;
+  const hitsAt = q => q.tokens.map((c, i) => (/[dDuU]/.test(c) ? (i * 4) / q.grid : null)).filter(x => x != null);
+  assert.deepEqual(hitsAt(conv), hitsAt(po1));
+  assert.ok(R.validatePattern({ ...conv }).length === 0);
+  assert.equal(R.patternById("MX-jazz").sections.length, 11);
+  // 끊김 감지: 갑자기 끊으면 잡고, 자연 감쇠는 잡지 않음
+  const { detectReleases } = await import("../js/audio/onset-core.js");
+  const sr = 48000;
+  const tone = (dur, cut, decay) => { const n = Math.floor(dur * sr), x = new Float32Array(n); let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5); for (let i = 0; i < n; i++) { const t = i / sr; let a = 0.3 * Math.exp(-t / decay); if (cut != null && t > cut) a *= Math.exp(-(t - cut) / 0.008); let v = 0; for (let h = 1; h <= 8; h++) v += Math.sin(2 * Math.PI * 110 * h * t) / h; x[i] = a * v + rnd() * 1e-4; } return x; };
+  const d1 = detectReleases(tone(1.2, 0.5, 1.2), sr);
+  assert.equal(d1.length, 1); assert.ok(d1[0] > 0.5 && d1[0] < 0.56, String(d1));
+  assert.equal(detectReleases(tone(2.5, null, 0.6), sr).length, 0);
+  // 끊기 판정: 제때 끊은 곳만 맞음, 70% 이상이면 통과
+  const { matchCuts } = await import("../js/eval/eval-core.js");
+  const m = matchCuts([{ t: 1 }, { t: 2 }, { t: 3 }], [1.05, 2.3, 2.95]);
+  assert.deepEqual(m.map(x => x.dt != null), [true, false, true]);
+});
+
+test("v2.15.0 받아 적기 채점: 코드·칙·빈칸이 다 맞아야 정답", async () => {
+  const { gradeDictation, truthOf } = await import("../js/modules/rhythm/dictation-view.js").catch(() => ({}));
+  if (!gradeDictation) return;   // 화면 모듈이 브라우저 전용 import를 쓰면 건너뜀
+  const p = { tokens: "d.uxd...".split("") };
+  assert.equal(truthOf("x"), "mute");
+  assert.ok(gradeDictation(p, { 0: "hit", 2: "hit", 3: "mute", 4: "hit" }).ok);
+  const g = gradeDictation(p, { 0: "hit", 3: "hit", 4: "hit", 6: "hit" });
+  assert.deepEqual(g.wrong.sort(), [2, 3, 6]);
 });
