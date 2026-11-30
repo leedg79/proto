@@ -108,16 +108,16 @@ test("장르 릭 자리: 장르 8개·기타리스트, 줄 형식으로 넣으�
   assert.equal(L.lickById("T-02"), null);
 });
 
-test("SRV 릭 16개: 형식·검사 통과, 마디 정렬, 난이도 3단계, 새 기법 해석", async () => {
+test("SRV 릭 25개: 형식·검사 통과, 마디 정렬, 난이도 3단계, 새 기법 해석", async () => {
   const L = await import("../js/modules/licks/lick-core.js");
   const { GENRE_LICK_ROWS } = await import("../js/modules/licks/genre-data.js");
   L.setGenreRows(GENRE_LICK_ROWS);
   const srv = L.genreLicks({ genre: "blues", player: "srv" });
-  assert.equal(srv.length, 16);
-  assert.equal(new Set(srv.map(l => l.id)).size, 16);
+  assert.equal(srv.length, 25);
+  assert.equal(new Set(srv.map(l => l.id)).size, 25);
   for (const l of srv) { assert.deepEqual(L.validate(l), [], l.id); assert.ok(l.bars >= 1 && l.bars <= 5, l.id); }
-  // 난이도는 절대 기준 자동 계산(v2.11.0): 초급 3 · 중급 6 · 고급 7
-  assert.deepEqual([1, 2, 3].map(d => L.genreLicks({ genre: "blues", player: "srv", diff: d }).length), [3, 6, 7]);
+  // 난이도는 절대 기준 자동 계산(v2.11.0): 초급 4 · 중급 7 · 고급 14
+  assert.deepEqual([1, 2, 3].map(d => L.genreLicks({ genre: "blues", player: "srv", diff: d }).length), [4, 7, 14]);
   const p = L.difficultyParts(L.lickById("SRV-04"));
   assert.deepEqual([p.length, p.count, p.rhythm, p.outside, p.tech, p.total, p.level], [2, 2, 2, 2, 2, 10, 3]);
   assert.equal(L.difficultyParts(L.lickById("SRV-16")).level, 1);
@@ -127,4 +127,16 @@ test("SRV 릭 16개: 형식·검사 통과, 마디 정렬, 난이도 3단계, �
   assert.equal(L.parseToken("4-1+3-2:t+h~c").dur, 28);
   const k = L.parseToken("1-14:ek-2"); assert.equal(k.grace, -2); assert.equal(k.graceHP, true);
   assert.equal(L.parseToken("1-2:x").dur, 2); assert.equal(L.parseToken("1-2:u").dur, 8);
+});
+
+test("v2.15.1 SRV 솔로 해체 릭·John Mayer 릭: 검사 통과, 마디 단위, 한 마디 넘김", async () => {
+  const L = await import("../js/modules/licks/lick-core.js");
+  const { GENRE_LICK_ROWS } = await import("../js/modules/licks/genre-data.js");
+  L.setGenreRows(GENRE_LICK_ROWS);
+  const ids = ["SRV-17", "SRV-19", "SRV-20", "SRV-23", "SRV-24", "SRV-26", "SRV-27", "SRV-28", "SRV-29"];
+  for (const id of ids) { const l = L.lickById(id); assert.ok(l, id); assert.deepEqual(L.validate(l), [], id); assert.equal(l.ticks % 48, 0, id); assert.ok(l.bars >= 2 && l.bars <= 4, id); assert.equal(l.key, 9); }
+  const jm = L.genreLicks({ genre: "blues", player: "mayer" });
+  assert.deepEqual(jm.map(l => l.id), ["JM-01", "JM-02", "JM-04", "JM-05", "JM-06", "JM-08", "JM-10"]);
+  for (const l of jm) { assert.deepEqual(L.validate(l), [], l.id); assert.equal(l.ticks % 48, 0, l.id); assert.ok(l.bars >= 1 && l.bars <= 3, l.id); }
+  assert.equal(L.lickById("SRV-18"), null);
 });
