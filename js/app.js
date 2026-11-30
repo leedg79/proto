@@ -38,14 +38,14 @@ import { makeTechTask } from "./modules/technique/tech-view.js";
 import { makeEarTask } from "./modules/ear/ear-view.js";
 import * as RhythmReading from "./modules/rhythm/reading-view.js";
 import * as RhythmPhrase from "./modules/rhythm/phrase-view.js";
-import { strum, loadInstrument } from "./audio/sampler.js";
+import { strum, loadInstrument, setReverb, REVERB_OPTS } from "./audio/sampler.js";
 import { unlockAudio, audioHealth, resetAudio, releaseAudio } from "./audio/context.js";
 import * as Ev from "./eval/evaluator.js";
 import { micLevel, isMicOpen } from "./audio/mic.js";
 import { summary as evalSummary, summaryText as evalText } from "./eval/eval-core.js";
 import { paintRef, heatLevels } from "./render/marks.js";
 
-const APP_VERSION = "2.14.0";
+const APP_VERSION = "2.15.0";
 
 // 구현된 과제의 연습 화면 (모듈/과제 → 화면 모듈)
 // 화면 모듈: settingsHtml, bindSettings, readSettings, mount, clearFinder
@@ -1236,11 +1236,19 @@ function renderData() {
         </dl>
       </div>
       <div class="panel data-block">
+        <h3>소리</h3>
+        <div class="field"><label>울림(리버브)</label><div class="seg" id="sndRev">${REVERB_OPTS.map(([v, l]) => `<button type="button" data-v="${v}" class="${Store.getSetting("snd.reverb", "hall") === v ? "sel" : ""}">${l}</button>`).join("")}</div></div>
+        <div class="field" style="margin-top:12px"><label>세기 표현(약하게 친 음은 어둡게)</label><div class="seg" id="sndVel">${[["on", "켬"], ["off", "끔"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(Store.getSetting("snd.vel", true) ? "on" : "off") === v ? "sel" : ""}">${l}</button>`).join("")}</div></div>
+        <p class="muted small" style="margin:10px 0 0;line-height:1.6">음원 출처 · 기타·어쿠스틱·베이스·뮤트: MusyngKite 사운드폰트(gleitz/midi-js-soundfonts 변환본), CC BY-SA 3.0 · 드럼: Pearl Master Studio Pack 1 by enoe(oramics/sampled), CC BY 3.0</p>
+      </div>
+      <div class="panel data-block">
         <h3>모든 기록 삭제</h3>
         <p>이 기기의 세션 기록을 모두 지움. 먼저 백업할 것</p>
         <button class="btn danger wide" id="wipeBtn" type="button" ${list.length ? "" : "disabled"}>모든 기록 삭제</button>
       </div>`;
 
+    $("#sndRev").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; Store.setSetting("snd.reverb", b.dataset.v); setReverb(b.dataset.v); $("#sndRev").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); toast(`울림: ${b.textContent}`); };
+    $("#sndVel").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; Store.setSetting("snd.vel", b.dataset.v === "on"); $("#sndVel").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); };
     $("#exportBtn").onclick = () => exportBackup(list);
     $("#importBtn").onclick = () => $("#importFile").click();
     $("#importFile").onchange = async e => {

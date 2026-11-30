@@ -1,5 +1,31 @@
-// 합성 드럼 (킥·스네어·하이햇·라이드). 샘플 없이 소리를 만들어 용량·라이선스 부담이 없음
+// 드럼: 킥·스네어·하이햇·라이드·크래시는 실제 녹음(Pearl Master Studio Pack 1 by enoe, CC BY 3.0, oramics/sampled) — v2.15.0
+// 녹음을 아직 못 받았거나 실패하면 합성음. 클릭·칙·퍼커시브 소리는 합성음(클릭은 잔향 없이)
 import { getAudioContext } from "./context.js";
+import { masterOut, dryOut } from "./sampler.js";
+
+const SAMPLE = { kick: "kick-01", snare: ["snare-01", "snare-02"], hat: "hihat-closed", ohat: "hihat-open", ride: "ride-01", crash: "crash-01" };
+const LEVEL = { kick: 1.05, snare: 0.75, hat: 0.42, ohat: 0.5, ride: 0.45, crash: 0.6 };
+let kit = null, kitLoading = null, rr = 0;
+export function loadDrums() {
+  if (kit) return Promise.resolve(kit);
+  if (kitLoading) return kitLoading;
+  const ctx = getAudioContext(); if (!ctx) return Promise.resolve(null);
+  const names = [...new Set(Object.values(SAMPLE).flat())];
+  kitLoading = Promise.all(names.map(async n => {
+    const ab = await (await fetch(`./sounds/drums/${n}.mp3`)).arrayBuffer();
+    return [n, await new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))];
+  })).then(list => { kit = Object.fromEntries(list); return kit; }).catch(() => { kitLoading = null; return null; });
+  return kitLoading;
+}
+function sampleHit(ctx, kind, when, v, out) {
+  let name = SAMPLE[kind];
+  if (Array.isArray(name)) name = name[rr++ % name.length];   // 스네어는 두 녹음을 번갈아
+  const buf = kit && kit[name]; if (!buf) return false;
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = LEVEL[kind] * v;
+  src.connect(g); g.connect(out); src.start(when);
+  return true;
+}
 
 let noise = null;
 function noiseBuf(ctx) {
@@ -26,6 +52,8 @@ function noiseHit(ctx, out, when, vol, decay, type, freq, q = 1) {
 export function drum(kind, when, vel, out) {
   const ctx = getAudioContext(); if (!ctx) return;
   const v = vel ?? 1;
+  if (kind === "click" && (!out || out === masterOut(ctx))) out = dryOut(ctx);
+  if (SAMPLE[kind] && kit && sampleHit(ctx, kind, when, v, out || masterOut(ctx))) return;
   if (kind === "kick") {
     const o = ctx.createOscillator(); o.type = "sine";
     o.frequency.setValueAtTime(130, when); o.frequency.exponentialRampToValueAtTime(42, when + 0.16);

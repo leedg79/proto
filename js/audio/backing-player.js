@@ -1,8 +1,8 @@
 // 반주 재생기: buildBacking 결과를 박 스케줄러로 반복 재생, 파트별 음량·끄기, 준비 박 4개
 import { getAudioContext, unlockAudio, onAudioReset, onAudioRelease } from "./context.js";
 import { BeatScheduler } from "./scheduler.js";
-import { loadInstrument, playNote, strum, masterOut } from "./sampler.js";
-import { drum } from "./drums.js";
+import { loadInstrument, playNote, strum, masterOut, dryOut } from "./sampler.js";
+import { drum, loadDrums } from "./drums.js";
 import { buildBacking, swingBeat } from "./backing.js";
 
 let sched = null, state = null;
@@ -12,7 +12,7 @@ export const PART_NAMES = { drums: "드럼", bass: "베이스", comp: "코드" }
 
 export async function preload() {
   await unlockAudio();
-  await Promise.all([loadInstrument("bass"), loadInstrument("acoustic"), loadInstrument("guitar")]);
+  await Promise.all([loadInstrument("bass"), loadInstrument("acoustic"), loadInstrument("guitar"), loadDrums()]);
 }
 
 function partGain(ctx, part) {
@@ -39,7 +39,7 @@ export async function startBacking(opts) {
   sched.onBeat = (time, beatIdx) => {
     const spb = 60 / sched.bpm;
     if (beatIdx < countIn) {
-      drum("click", time, beatIdx % 4 === 0 ? 1 : 0.7, partGain(ctx, "drums"));
+      drum("click", time, beatIdx % 4 === 0 ? 1 : 0.7, dryOut(ctx));
       later(ctx, time, () => opts.onBeat && opts.onBeat(beatIdx % 4, true, countIn - beatIdx));
       return;
     }

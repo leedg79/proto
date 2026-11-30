@@ -44,10 +44,21 @@ test("스윙·셔플: 8분음표 뒤쪽은 셋잇단 위치", () => {
 
 test("음원 파일: 목록의 mp3가 모두 있음", () => {
   const idx = JSON.parse(fs.readFileSync("sounds/index.json", "utf8"));
-  assert.deepEqual(Object.keys(idx).sort(), ["acoustic", "bass", "guitar"]);
-  for (const [k, list] of Object.entries(idx)) for (const m of list) assert.ok(fs.statSync(`sounds/${k}/${m}.mp3`).size > 2000, `${k}/${m}`);
+  assert.deepEqual(Object.keys(idx).sort(), ["acoustic", "bass", "drums", "guitar", "muted"]);   // v2.15.0 칙(뮤트)·드럼 녹음 추가
+  for (const [k, list] of Object.entries(idx)) for (const m of list) assert.ok(fs.statSync(`sounds/${k}/${m}.mp3`).size > 1500, `${k}/${m}`);
   const sw = fs.readFileSync("sw.js", "utf8");
   for (const [k, list] of Object.entries(idx)) for (const m of list) assert.ok(sw.includes(`./sounds/${k}/${m}.mp3`), `sw ${k}/${m}`);
+});
+
+test("v2.15.0 음원: 악기는 3반음 간격 그대로(기존 음 범위 유지), 드럼은 킥·스네어 2개·하이햇·오픈·라이드·크래시", () => {
+  const idx = JSON.parse(fs.readFileSync("sounds/index.json", "utf8"));
+  assert.deepEqual(idx.guitar, [40, 43, 46, 49, 52, 55, 58, 61, 64, 67, 70, 73, 76, 79, 82, 85, 88]);
+  assert.deepEqual(idx.bass, [28, 31, 34, 37, 40, 43, 46, 49, 52, 55]);
+  assert.deepEqual(idx.drums, ["crash-01", "hihat-closed", "hihat-open", "kick-01", "ride-01", "snare-01", "snare-02"]);
+  const drums = fs.readFileSync("js/audio/drums.js", "utf8");
+  for (const n of idx.drums) assert.ok(drums.includes(n), n);
+  const app = fs.readFileSync("js/app.js", "utf8");
+  assert.ok(app.includes("CC BY-SA 3.0") && app.includes("CC BY 3.0"));   // 출처 표시
 });
 
 test("백킹 스타일 14종(메탈 추가): 모든 진행에서 드럼·베이스·코드가 생기고 값이 정상", async () => {

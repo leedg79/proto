@@ -2,8 +2,8 @@
 // 시각은 오디오 시계로 예약하고(BeatScheduler), 화면 갱신만 setTimeout으로 맞춤
 import { getAudioContext, unlockAudio, onAudioReset, onAudioRelease } from "./context.js";
 import { BeatScheduler } from "./scheduler.js";
-import { loadInstrument, playNote, strum, masterOut } from "./sampler.js";
-import { drum } from "./drums.js";
+import { loadInstrument, playNote, strum, masterOut, dryOut, isLoaded } from "./sampler.js";
+import { drum, loadDrums } from "./drums.js";
 import { buildBacking, swingBeat } from "./backing.js";
 
 let sched = null, timers = [];
@@ -11,7 +11,7 @@ const buses = {};
 const DEF = { guitar: 0.9, click: 0.8, band: 0.75 };
 
 function bus(ctx, name) {
-  if (!buses[name] || buses[name].context !== ctx) { buses[name] = ctx.createGain(); buses[name].gain.value = DEF[name] ?? 0.8; buses[name].connect(masterOut(ctx)); }
+  if (!buses[name] || buses[name].context !== ctx) { buses[name] = ctx.createGain(); buses[name].gain.value = DEF[name] ?? 0.8; buses[name].connect(name === "click" ? dryOut(ctx) : masterOut(ctx)); }
   return buses[name];
 }
 export function setRhythmLevel(name, v) {
@@ -29,11 +29,14 @@ function later(ctx, time, fn) {
 
 // o: { bpm, loopBars, countIn(박, 기본 4), barEvents(bar, loop) → 이벤트, swing, click, backing: { prog | custom, key, style } | null, noBass,
 //      inst, grid(화면 칸 수), maxLoops, onCount(남은 박), onBar(bar, loop), onStep(bar, step, loop), onEvent(e), onEnd() }
+let startToken = 0;
 export async function startRhythm(o) {
   stopRhythm();
+  const my = ++startToken;          // 불러오는 사이 다시 시작·멈춤이 오면 이 시작은 버림
   await unlockAudio();
   const inst = o.inst || "acoustic";
-  await Promise.all([loadInstrument(inst), o.backing ? loadInstrument("bass") : null]);
+  await Promise.all([loadInstrument(inst), o.backing ? loadInstrument("bass") : null, inst !== "bass" ? loadInstrument("muted").catch(() => null) : null, loadDrums()]);
+  if (my !== startToken) return { song: null, cancelled: true };
   const ctx = getAudioContext();
   const song = o.backing ? buildBacking({ ...o.backing, comp: false }) : null;
   const countIn = o.countIn ?? 4;
@@ -41,11 +44,12 @@ export async function startRhythm(o) {
   // swing: 8분 셔플, swing16: 16분 뒤쪽을 살짝 늦게(반주 neo-soul과 같은 비율)
   const pos = at => (o.swing ? swing8(at) : o.swing16 ? swingBeat(at, "neo-soul") : at);
   let cache = [], ended = false;
-  sched = new BeatScheduler(ctx);
-  sched.setBpm(o.bpm || 80);
-  sched.beatsPerBar = 4;
-  sched.onBeat = (time, beatIdx) => {
-    const spb = 60 / sched.bpm;
+  const sc = new BeatScheduler(ctx);
+  sched = sc;
+  sc.setBpm(o.bpm || 80);
+  sc.beatsPerBar = 4;
+  sc.onBeat = (time, beatIdx) => {
+    const spb = 60 / sc.bpm;
     if (beatIdx < countIn) {
       drum("click", time, beatIdx % 4 === 0 ? 1 : 0.7, masterOut(ctx));
       later(ctx, time, () => o.onCount && o.onCount(countIn - beatIdx));
@@ -83,7 +87,7 @@ export async function startRhythm(o) {
       }
     }
   };
-  sched.start();
+  sc.start();
   return { song };
 }
 
@@ -92,15 +96,16 @@ function playEvent(inst, e, t, spb, out) {
     if (e.pluck) strum(inst, e.midis, t, e.dur * spb, { gain: e.vel * 0.7, spread: 0.004, out });
     else strum(inst, e.midis, t, e.dur * spb, { gain: e.vel * 0.7, up: e.up, spread: e.up ? 0.011 : 0.014, out });
   } else if (e.kind === "mute") {
-    strum(inst, e.midis, t, 0.04, { gain: e.vel * 0.3, spread: 0.004, up: e.up, out });
-    drum("chick", t, e.vel, out);
+    // 칙: 뮤트 녹음(MusyngKite electric_guitar_muted)이 있으면 그것으로, 없으면 짧은 코드 + 합성 칙
+    if (isLoaded("muted") && inst !== "bass") strum("muted", e.midis, t, 0.05, { gain: e.vel * 0.75, spread: 0.005, up: e.up, out, rel: 0.02 });
+    else { strum(inst, e.midis, t, 0.04, { gain: e.vel * 0.3, spread: 0.004, up: e.up, out, rel: 0.02 }); drum("chick", t, e.vel, out); }
   } else if (e.kind === "pm") strum(inst, e.midis, t, Math.min(e.dur * spb, 0.24), { gain: e.vel * 0.85, spread: 0.006, pm: true, out });
   else if (e.kind === "note") (e.midis || [e.midi]).forEach(m => playNote(inst, m, t, e.dur * spb, { gain: e.vel, out }));
   else if (e.kind === "perc") drum(e.drum, t, e.vel, out);
 }
 
 export function setRhythmBpm(bpm) { if (sched) sched.setBpm(bpm); }
-export function stopRhythm() { if (sched) sched.stop(); sched = null; timers.forEach(clearTimeout); timers = []; }
+export function stopRhythm() { startToken++; if (sched) sched.stop(); sched = null; timers.forEach(clearTimeout); timers = []; }
 onAudioReset(() => stopRhythm());
 onAudioRelease(() => stopRhythm());
 export const isRhythmRunning = () => !!(sched && sched.running);
