@@ -31,9 +31,9 @@
   <h2>1. 일렉 기타 · 어쿠스틱 · 베이스 음원</h2>
   <div class="lab">음원</div>
   <div class="row" data-group="set">
-    <button data-v="fluid" class="on">A 지금 음원<br><small>FluidR3 GM</small></button>
+    <button data-v="fluid">A 지금 음원<br><small>FluidR3 GM</small></button>
     <button data-v="mk">B 개선 GM<br><small>MusyngKite</small></button>
-    <button data-v="tj">C 실제 녹음<br><small>Karoryfer·Iowa</small></button>
+    <button data-v="tj" class="on">C 실제 녹음<br><small>Karoryfer·Iowa</small></button>
   </div>
   <div class="lab">들어 볼 프레이즈</div>
   <div class="row">
@@ -47,8 +47,8 @@
 <section>
   <h2>2. 드럼</h2>
   <div class="row" data-group="drum">
-    <button data-v="synth" class="on">A 지금 드럼<br><small>합성음</small></button>
-    <button data-v="pearl">B 실제 녹음<br><small>Pearl Master Studio</small></button>
+    <button data-v="synth">A 지금 드럼<br><small>합성음</small></button>
+    <button data-v="pearl" class="on">B 실제 녹음<br><small>Pearl Master Studio</small></button>
   </div>
   <div class="row"><button class="play" data-play="drums">8비트 드럼 4마디</button></div>
 </section>
@@ -56,9 +56,14 @@
 <section>
   <h2>3. 울림(리버브)</h2>
   <div class="row" data-group="rev">
-    <button data-v="off" class="on">없음</button>
+    <button data-v="off">없음</button>
     <button data-v="room">작은 방</button>
-    <button data-v="hall">넓은 방</button>
+    <button data-v="hall" class="on">넓은 방</button>
+  </div>
+  <div class="lab">음 이어짐(레가토)</div>
+  <div class="row" data-group="leg">
+    <button data-v="off">지금 방식(박 길이에서 바로 끊김)</button>
+    <button data-v="on" class="on">자연스럽게(다음 음까지 울리고 천천히 사라짐)</button>
   </div>
   <div class="lab">세기 표현(같은 음도 세기에 따라 음색이 달라지게)</div>
   <div class="row" data-group="vel">
@@ -84,7 +89,7 @@
 
 <script type="module">
 const ctx = new (window.AudioContext || window.webkitAudioContext)();
-const sel = { set: "fluid", drum: "synth", rev: "off", vel: "off" };
+const sel = { set: "tj", drum: "pearl", rev: "hall", vel: "off", leg: "on" };
 const $ = s => document.querySelector(s);
 const state = t => { $("#state").textContent = t; };
 
@@ -135,6 +140,15 @@ function note(map, midi, when, dur, vel = 0.8, { mute = false } = {}) {
   const v = (mute ? 0.55 : 1) * (sel.vel === "on" ? 0.35 + 0.75 * vel : 0.8);
   const len = mute ? 0.07 : dur;
   g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(v, when + 0.004);
+  if (sel.leg === "on" && !mute) {
+    // 레가토: 다음 음 자리까지 그대로 울리고(살짝 겹침) 손을 떼듯 천천히 사라짐
+    const rel = 0.35;
+    g.gain.setValueAtTime(v, when + len + 0.02);
+    g.gain.setTargetAtTime(0, when + len + 0.02, rel / 3);
+    src.connect(f); f.connect(g); g.connect(bus);
+    src.start(when); src.stop(when + len + rel + 0.3);
+    return;
+  }
   g.gain.setValueAtTime(v, when + Math.max(0.005, len - 0.04)); g.gain.linearRampToValueAtTime(0, when + len + 0.03);
   src.connect(f); f.connect(g); g.connect(bus);
   src.start(when); src.stop(when + len + 0.05);
@@ -179,7 +193,7 @@ async function play(name) {
     if (name === "lick") {
       const g = await inst("guitar"), b = B(96);
       const L = [[69, 0, 0.5], [72, 0.5, 0.5], [74, 1, 0.5], [76, 1.5, 0.5], [74, 2, 0.5], [72, 2.5, 0.5], [69, 3, 1], [67, 4, 0.5], [69, 4.5, 0.5], [72, 5, 1.5], [69, 6.5, 0.5], [64, 7, 1]];
-      L.forEach(([m, at, d], i) => note(g, m, t0 + at * b, d * b * 0.95, [0.9, 0.6, 0.75, 0.65][i % 4]));
+      L.forEach(([m, at, d], i) => note(g, m, t0 + at * b, d * b * (sel.leg === "on" ? 1 : 0.95), [0.9, 0.6, 0.75, 0.65][i % 4]));
       done(t0 + 8 * b);
     } else if (name === "funk") {
       const g = await inst("guitar"), mu = await inst("muted"), b = B(98) / 4;
@@ -195,12 +209,12 @@ async function play(name) {
       const a = await inst("acoustic"), b = B(92);
       const CH = { G: [43, 47, 50, 55, 59, 67], C: [48, 52, 55, 60, 64], D: [50, 57, 62, 66] };
       const seq = ["G", "C", "D", "G"], pat = [[0, 0], [1, 0], [1.5, 1], [2.5, 1], [3, 0], [3.5, 1]];
-      seq.forEach((ch, bar) => pat.forEach(([at, up]) => strum(a, CH[ch], t0 + (bar * 4 + at) * b, 0.9 * b, { up: !!up, vel: up ? 0.6 : 0.85 })));
+      seq.forEach((ch, bar) => pat.forEach(([at, up]) => strum(a, CH[ch], t0 + (bar * 4 + at) * b, (sel.leg === "on" ? 1 : 0.9) * b, { up: !!up, vel: up ? 0.6 : 0.85 })));
       done(t0 + 16 * b);
     } else if (name === "bass") {
       const bs = await inst("bass"), b = B(96);
       const L = [[33, 0, 1.5], [33, 1.5, 0.5], [40, 2, 1], [43, 3, 1], [38, 4, 1.5], [38, 5.5, 0.5], [45, 6, 1], [40, 7, 1], [36, 8, 1.5], [36, 9.5, 0.5], [43, 10, 1], [40, 11, 1], [40, 12, 1], [44, 13, 1], [45, 14, 2]];
-      L.forEach(([m, at, d], i) => note(bs, m, t0 + at * b, d * b * 0.92, i % 2 ? 0.65 : 0.9));
+      L.forEach(([m, at, d], i) => note(bs, m, t0 + at * b, d * b * (sel.leg === "on" ? 1 : 0.92), i % 2 ? 0.65 : 0.9));
       done(t0 + 16 * b);
     } else if (name === "drums") {
       const d = await drumFn(), b = B(100);
