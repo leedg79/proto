@@ -83,18 +83,6 @@ export function feedChroma(a, ch, t, energyOk = true) {
 
 export function expect(a, t, label = "", extra = {}) { return { ...a, expected: [...a.expected, { t, label, ...extra }] }; }
 export function feedOnset(a, t) { return a.finished ? a : { ...a, onsets: [...a.onsets, t], firstT: a.firstT ?? t, lastT: t }; }
-// 소리가 끊긴 순간(v2.15.0)
-export function feedRelease(a, t) { return a.finished ? a : { ...a, drops: [...(a.drops || []), t] }; }
-// 끊기 판정: 끊어야 할 순간마다 [−70ms, +120ms] 안에 소리가 끊겼는지(끊는 동작은 조금 늦게 잡히는 편이라 뒤쪽을 넓게)
-export function matchCuts(cuts, drops, early = 0.07, late = 0.12) {
-  const used = new Set();
-  return cuts.map(c => {
-    let best = -1, bd = Infinity;
-    (drops || []).forEach((d, j) => { const dt = d - c.t; if (!used.has(j) && dt >= -early && dt <= late && Math.abs(dt) < bd) { bd = Math.abs(dt); best = j; } });
-    if (best >= 0) used.add(best);
-    return { ...c, dt: best >= 0 ? drops[best] - c.t : null };
-  });
-}
 
 // 박 판정: 기대 박마다 가장 가까운 어택(창 안) 1개
 export function matchTiming(expected, onsets, win = 0.1) {
@@ -146,15 +134,7 @@ export function finishAttempt(a, t, { minNotes = 0 } = {}) {
     const meanMs = hits.length ? Math.round(hits.reduce((s, r) => s + Math.abs(r.dt), 0) / hits.length * 1000) : null;
     const missed = res.filter(r => r.dt == null).map(r => r.label || "박");
     const bad = res.filter(r => r.dt == null && r.i != null).map(r => r.i);
-    const offs = res.filter(r => r.i != null).map(r => ({ i: r.i, dt: r.dt }));
-    // 끊기(있을 때만): 70% 이상 제때 끊어야 통과
-    const cr = a.cuts && a.cuts.length ? matchCuts(a.cuts, a.drops) : [];
-    const cutHit = cr.filter(c => c.dt != null).length;
-    const cutsOk = !cr.length || cutHit >= Math.ceil(cr.length * 0.7);
-    const cutMiss = cr.filter(c => c.dt == null);
-    return { ...base, bad, offs, ref: T.ref || null, ok: res.length > 0 && hits.length === res.length && extras <= Math.max(1, Math.floor(res.length * 0.05)) && cutsOk, score, timeMs: null, meanMs,
-      mistakes: [...missed.map(m => `놓친 어택 ${m}`), ...(extras ? [`불필요한 어택 ${extras}회`] : []), ...(cutMiss.length ? [`못 끊음 ${cutMiss.length}곳`] : [])], hits: hits.length, total: res.length,
-      ...(cr.length ? { cuts: { hit: cutHit, total: cr.length }, badCuts: cutMiss.filter(c => c.i != null).map(c => c.i) } : {}) };
+    return { ...base, bad, ref: T.ref || null, ok: res.length > 0 && hits.length === res.length && extras <= Math.max(1, Math.floor(res.length * 0.05)), score, timeMs: null, meanMs, mistakes: [...missed.map(m => `놓친 어택 ${m}`), ...(extras ? [`불필요한 어택 ${extras}회`] : [])], hits: hits.length, total: res.length };
   }
   if (T.kind === "follow") return finishFollow(a, base, T);
   return { ...base, ok: false, score: 0, timeMs: null, mistakes: [] };

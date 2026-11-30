@@ -1,6 +1,6 @@
 // 오프라인 실행용 서비스 워커
 // 파일을 수정해 다시 배포할 때는 CACHE 이름의 숫자를 올려야 iPhone에 새 버전이 반영됨
-const CACHE = "fretlab-v2.15.0";
+const CACHE = "fretlab-v2.14.0";
 const ASSETS = [
   "./",
   "./index.html",
@@ -85,7 +85,6 @@ const ASSETS = [
   "./js/modules/rhythm/rhythm-core.js",
   "./js/modules/rhythm/pattern-view.js",
   "./js/modules/rhythm/reading-view.js",
-  "./js/modules/rhythm/dictation-view.js",
   "./js/modules/rhythm/phrase-view.js",
   "./js/audio/rhythm-player.js",
   "./js/render/rhythm.js",

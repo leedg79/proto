@@ -11,9 +11,6 @@ export const TOPIC_NAMES = {
   "4beat": "4비트", "8beat": "8비트", "16beat": "16비트", accent: "악센트", mute: "뮤트(칙)", rest: "쉼표·끊어치기",
   syncopation: "싱코페이션", shuffle: "셔플", genre: "장르별",
   one: "한 칸", two: "두 칸 조합", three: "세 칸 조합", rand: "박마다 무작위",
-  "b4-pos": "4비트 · 박 위치", "b4-len": "4비트 · 음 길이", "b8-pos": "8비트 · 박 위치", "b8-len": "8비트 · 음 길이",
-  "b16-pos": "16비트 · 박 위치", "b16-len": "16비트 · 음 길이", "t-pos": "셋잇단 · 박 위치", "t-len": "셋잇단 · 음 길이",
-  "c-chord-rhythm": "컴핑 · 코드 리듬", "c-cutting": "컴핑 · 커팅", "c-mute": "컴핑 · 뮤트", "c-syncopation": "컴핑 · 싱코페이션",
   blues: "블루스", neosoul: "네오소울", rnb: "R&B", pop: "팝", funk: "펑크(Funk)", rock: "록", metal: "메탈", jazz: "재즈",
   "chord-rhythm": "코드 리듬", cutting: "커팅", "arpeggio": "아르페지오", "bass-chord": "베이스+코드",
   "body-hit": "바디 타격", "string-hit": "스트링 히트", "palm-mute": "팜뮤트",
@@ -26,58 +23,23 @@ function build(kind, row) {
   return { id, kind, topic, name, grid, tokens, bars: tokens.length / grid, opts: opts || {}, tip };
 }
 
-// ── 리듬 기초(v2.15.0): 4비트·8비트·16비트·셋잇단 × 박 위치(지정 칸에만 소리) / 음 길이(울리고 정확히 끊기)
-// 손 방향: 4비트는 모두 다운, 8·16비트·셋잇단은 칸마다 다운·업 번갈아(셋잇단은 박마다 시작 방향이 바뀜)
-const hitCh = (grid, i) => (grid === 4 || i % 2 === 0 ? "d" : "u");
-const combos = (n, k) => { const out = []; const rec = (st, acc) => { if (acc.length === k) { out.push(acc); return; } for (let j = st; j < n; j++) rec(j + 1, [...acc, j]); }; rec(0, []); return out; };
-const BEAT_POS = { 8: ["1", "&"], 16: ["1", "e", "&", "a"], 12: ["1", "tri", "let"] };
-// 박마다 같은 칸 집합 sets[beat] → 한 마디 문자열
-const beatsStr = (grid, sets) => { const c = grid / 4; let out = ""; sets.forEach((set, b) => { for (let j = 0; j < c; j++) { const i = b * c + j; out += set.includes(j) ? hitCh(grid, i) : "x"; } }); return out; };
-function seeded(seed) { let a = seed; return () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; }; }
-const TIP_POS = "지정한 칸에서만 소리를 내고 나머지 칸은 칙(설정에서 허공으로). 손은 칸 단위로 쉬지 않고 움직임. 박 머리를 발로 세면서";
+// ── 리듬 기초(v2.14.0): 16분 한 박 4칸(1·e·&·a) 중 치는 칸 조합. 나머지 칸은 x(칙), 설정에서 허공으로 바꿀 수 있음
+const POS = ["1", "e", "&", "a"];
+const beatCells = set => [0, 1, 2, 3].map(j => (set.includes(j) ? (j % 2 ? "u" : "d") : "x")).join("");
+const combos = k => { const out = []; const rec = (st, acc) => { if (acc.length === k) { out.push(acc); return; } for (let j = st; j < 4; j++) rec(j + 1, [...acc, j]); }; rec(0, []); return out; };
 function basicRows() {
   const rows = [];
-  // 4비트: 마디 안 4박 중 지정 박
-  const B = ["1박", "2박", "3박", "4박"];
-  [1, 2, 3].forEach(k => combos(4, k).forEach(set => {
-    const str = [0, 1, 2, 3].map(i => (set.includes(i) ? "d" : "x")).join("");
-    rows.push([`B4-P${rows.length + 1}`, "b4-pos", `${["", "한 박", "두 박", "세 박"][k]} · ${set.map(i => B[i]).join("·")}`, 4, str, {}, TIP_POS]);
-  }));
-  { const rnd = seeded(4141); for (let n = 1; n <= 4; n++) { let str; do { str = Array.from({ length: 8 }, () => (rnd() < 0.5 ? "d" : "x")).join(""); } while ((str.match(/d/g) || []).length < 3 || (str.match(/d/g) || []).length > 6); rows.push([`B4-R${n}`, "b4-pos", `무작위 ${n} · 2마디`, 4, str, {}, TIP_POS]); } }
-  // 8비트·16비트·셋잇단: 한 박 안의 칸
-  for (const [grid, topic, pre] of [[8, "b8-pos", "B8"], [16, "b16-pos", "BA"], [12, "t-pos", "T"]]) {
-    const c = grid / 4, P = BEAT_POS[grid];
-    for (let k = 1; k < c; k++) combos(c, k).forEach((set, n) => {
-      const id = grid === 16 ? `BA-${k}${n + 1}` : `${pre}-P${k}${n + 1}`;
-      rows.push([id, topic, `${["", "한 칸", "두 칸", "세 칸"][k]} · ${set.map(j => P[j]).join("·")}`, grid, beatsStr(grid, [set, set, set, set]), {}, `박마다 ${set.map(j => `'${P[j]}'`).join("·")} 칸만 소리 내고 나머지는 칙(또는 허공). 손은 쉬지 않고 움직임`]);
-    });
-    // 박마다 다른 조합
-    const all = Array.from({ length: c - 1 }, (_, k) => combos(c, k + 1)).flat();
-    const rnd = seeded(20141 + grid);
-    const nRand = grid === 16 ? 8 : grid === 8 ? 6 : 4;
-    for (let n = 1; n <= nRand; n++) {
-      const sets = []; while (sets.length < 4) { const x = all[Math.floor(rnd() * all.length)]; if (!sets.length || sets[sets.length - 1].join() !== x.join()) sets.push(x); }
-      const id = grid === 16 ? `BA-R${n}` : `${pre}-R${n}`;
-      rows.push([id, topic, `박마다 다르게 ${n} · ${sets.map(x => x.map(j => P[j]).join("")).join(" / ")}`, grid, beatsStr(grid, sets), {}, "박마다 치는 칸이 바뀜. 박 머리(1·2·3·4)를 발로 세면서"]);
-    }
+  for (const [topic, k] of [["one", 1], ["two", 2], ["three", 3]]) {
+    combos(k).forEach((set, n) => rows.push([`BA-${k}${n + 1}`, topic, `${set.map(j => POS[j]).join("·")} 칸`, 16, beatCells(set).repeat(4), {}, `박마다 ${set.map(j => `'${POS[j]}'`).join("·")} 칸만 소리 내고 나머지는 칙(또는 허공). 손은 16분 다운·업을 멈추지 않음`]));
   }
-  // 음 길이: . = 울림 유지, r = 왼손을 풀어 끊기(끊는 순간도 판정)
-  const L = { cuts: true };
-  const TIP_LEN = "친 뒤 표시된 길이만큼 울리고 ∅ 칸에서 왼손을 풀어 정확히 끊음. 손은 계속 움직임";
-  const len = [
-    ["B4-L1", "b4-len", "온음표", 4, "d..."], ["B4-L2", "b4-len", "2분 + 2분", 4, "d.d."], ["B4-L3", "b4-len", "2분 + 4분 + 4분", 4, "d.dd"],
-    ["B4-L4", "b4-len", "점2분 + 4분", 4, "d..d"], ["B4-L5", "b4-len", "4분 + 2분 + 4분", 4, "dd.d"], ["B4-L6", "b4-len", "2분 + 2분 쉼표", 4, "d.r."],
-    ["B4-L7", "b4-len", "4분 + 4분 쉼표 반복", 4, "drdr"], ["B4-L8", "b4-len", "점2분 + 끊기", 4, "d..r"],
-    ["B8-L1", "b8-len", "점4분 + 8분", 8, "d..ud..u"], ["B8-L2", "b8-len", "8분 + 점4분", 8, "du..du.."], ["B8-L3", "b8-len", "4분 + 8분 8분", 8, "d.dud.du"],
-    ["B8-L4", "b8-len", "8분 쉼표로 시작", 8, "ru.uru.u"], ["B8-L5", "b8-len", "붙임줄로 박 넘기기", 8, "d.du..d."], ["B8-L6", "b8-len", "8분 스타카토", 8, "drdrdrdr"],
-    ["B8-L7", "b8-len", "4분 + 4분 쉼표", 8, "d.r.d.r."], ["B8-L8", "b8-len", "2분 + 8분 8분 끊기", 8, "d...dur."],
-    ["B16-L1", "b16-len", "점8분 + 16분", 16, "d..ud..ud..ud..u"], ["B16-L2", "b16-len", "16분 + 점8분", 16, "du..du..du..du.."], ["B16-L3", "b16-len", "16분 + 8분 + 16분", 16, "du.udu.udu.udu.u"],
-    ["B16-L4", "b16-len", "16분 쉼표로 시작", 16, "rudurudurudurudu"], ["B16-L5", "b16-len", "16분 스타카토(8분 자리)", 16, "drdrdrdrdrdrdrdr"], ["B16-L6", "b16-len", "4분 길게 + 16분 짧게", 16, "d...dur.d...dur."],
-    ["B16-L7", "b16-len", "점8분 + 16분 쉼표", 16, "d..rd..rd..rd..r"], ["B16-L8", "b16-len", "붙임줄 당김", 16, "d..u....d..u...."],
-    ["T-L1", "t-len", "셔플(4분 셋잇단 + 8분 셋잇단)", 12, "d.du.ud.du.u"], ["T-L2", "t-len", "셋잇단 첫 음 짧게", 12, "drduruDrduru"], ["T-L3", "t-len", "박마다 4분음표", 12, "d..u..d..u.."],
-    ["T-L4", "t-len", "4분 셋잇단(2박에 3개)", 12, "d.d.d.d.d.d."], ["T-L5", "t-len", "셋잇단 쉼표로 시작", 12, "rudrdurudrdu"], ["T-L6", "t-len", "4분 + 4분 쉼표", 12, "d..r..d..r.."]
-  ];
-  for (const [id, topic, name, grid, str] of len) rows.push([id, topic, name, grid, str, L, TIP_LEN]);
+  // 박마다 다른 조합(고정 씨앗, 같은 조합이 이어지지 않게)
+  let a = 20141;
+  const rnd = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; };
+  const all = [1, 2, 3].flatMap(combos);
+  for (let n = 1; n <= 8; n++) {
+    const sets = []; while (sets.length < 4) { const c = all[Math.floor(rnd() * all.length)]; if (!sets.length || sets[sets.length - 1].join() !== c.join()) sets.push(c); }
+    rows.push([`BA-R${n}`, "rand", `조합 ${n} · ${sets.map(c => c.map(j => POS[j]).join("")).join(" / ")}`, 16, sets.map(beatCells).join(""), {}, "박마다 치는 칸이 바뀜. 박 머리(1·2·3·4)를 발로 세면서"]);
+  }
   return rows;
 }
 export const BASIC_ROWS = basicRows();
@@ -90,39 +52,8 @@ export const PATTERNS = {
   finger: FINGER_PATTERNS.map(r => build("finger", r)),
   perc: PERC_PATTERNS.map(r => build("perc", r))
 };
-// 패턴 익히기(v2.15.0): 스트로크·컴핑·핑거스타일·퍼커시브를 한 과제로. 컴핑 주제는 c- 를 붙여 스트로크 주제와 구별
-export const topicKey = p => (p.kind === "comp" && !p.genre ? `c-${p.topic}` : p.topic);
-PATTERNS.genre.forEach(p => { p.genre = true; });
-export const patternById = id => (id && id.startsWith("MX-") ? medley(id.slice(3)) : Object.values(PATTERNS).flat().find(p => p.id === id) || null);
-export const patternsFor = (kind, topics) => {
-  if (kind === "mix") {
-    const all = [...PATTERNS.strum, ...PATTERNS.comp, ...PATTERNS.finger, ...PATTERNS.perc];
-    const t = (topics || []).filter(x => all.some(p => topicKey(p) === x));
-    return t.length ? all.filter(p => t.includes(topicKey(p))) : all;
-  }
-  const all = PATTERNS[kind] || []; const t = (topics || []).filter(x => all.some(p => p.topic === x)); return t.length ? all.filter(p => t.includes(p.topic)) : all; };
-
-// ── 장르별 바꿔 치기(v2.15.0): 같은 장르 유형을 4마디씩 이어 붙인 긴 패턴. 격자가 다르면 8 → 16칸으로 바꿈(8분 뒷박 업 → 16분 자리 다운)
-const to16 = p => p.tokens.flatMap((c, i) => [i % 2 && /[uU]/.test(c) ? (c === "U" ? "D" : "d") : c, "."]);
-const MEDLEY_CACHE = {};
-export function medley(genre) {
-  if (MEDLEY_CACHE[genre]) return MEDLEY_CACHE[genre];
-  const list = PATTERNS.genre.filter(p => p.topic === genre);
-  if (!list.length) return null;
-  const grid = Math.max(...list.map(p => p.grid));
-  const tokens = [], sections = [];
-  for (const p of list) {
-    const toks = p.grid === grid ? p.tokens : to16(p);
-    const sub = { ...p, grid, tokens: toks, bars: toks.length / grid };
-    const reps = Math.max(1, Math.round(4 / sub.bars));
-    sections.push({ from: tokens.length / grid, bars: sub.bars * reps, sub });
-    for (let k = 0; k < reps; k++) tokens.push(...toks);
-  }
-  const f = list[0];
-  const m = { id: `MX-${genre}`, kind: "comp", genre: true, topic: genre, name: `${TOPIC_NAMES[genre]} 유형 바꿔 치기(4마디마다)`, grid, tokens, bars: tokens.length / grid, opts: { ...f.opts, slide: list.some(p => p.opts.slide) }, tip: "4마디마다 다음 유형으로 넘어감. 바뀌는 마디 직전에 다음 유형의 첫 칸을 미리 떠올림", sections, medley: true };
-  return (MEDLEY_CACHE[genre] = m);
-}
-export const sectionAt = (p, bar) => (p.sections ? p.sections.find(s => bar >= s.from && bar < s.from + s.bars) || p.sections[0] : null);
+export const patternById = id => Object.values(PATTERNS).flat().find(p => p.id === id) || null;
+export const patternsFor = (kind, topics) => { const all = PATTERNS[kind] || []; const t = (topics || []).filter(x => all.some(p => p.topic === x)); return t.length ? all.filter(p => t.includes(p.topic)) : all; };
 
 // 칸 i의 손 방향 (down | up | null)
 export function dirOf(p, i) {
@@ -144,7 +75,7 @@ const sounding = t => t !== "air";       // air만 소리를 이어감(rest는 �
 export function validatePattern(p) {
   const errs = [];
   if (!Number.isInteger(p.bars) || p.bars < 1 || p.bars > 2) errs.push(`길이 ${p.tokens.length}칸은 격자 ${p.grid}의 1~2마디가 아님`);
-  if (![4, 8, 12, 16].includes(p.grid)) errs.push(`격자 ${p.grid}`);
+  if (![4, 8, 16].includes(p.grid)) errs.push(`격자 ${p.grid}`);
   if (p.kind === "strum" || p.kind === "comp") {
     p.tokens.forEach((ch, i) => {
       if (!(ch in STRUM_CH)) errs.push(`${i}번 칸 문자 ${ch}`);
@@ -197,7 +128,6 @@ export function splitDur(start, len, { rest = false } = {}) {
 
 // 패턴 → 마디별 음표 조각 [{ start, len, code, type: note|mute|rest, acc, dir, pm, bass, step, tie }]
 export function notation(p) {
-  if (p.grid === 12) return notationTrip(p);
   const k = U / p.grid;                     // 칸 → 16분 단위
   const n = p.tokens.length;
   const ev = soundEvents(p);
@@ -215,47 +145,6 @@ export function notation(p) {
       const b = Math.floor(s / U), room = Math.min(L, (b + 1) * U - s);
       for (const pc of splitDur(s - b * U, room, { rest: it.type === "rest" })) {
         bars[b].push({ ...it, start: pc.start, len: pc.len, code: pc.code, tie: !first && it.type !== "rest" });
-        first = false;
-      }
-      s += room; L -= room;
-    }
-  }
-  return bars;
-}
-
-// 셋잇단(격자 12): 단위 = 8분 셋잇단 1칸. 박(3칸) 안 조각은 셋잇단(trip, 8분 = 1칸, 4분 = 2칸),
-// 박 머리에서 시작해 한 박 이상이면 일반 음표(4분 3칸, 2분 6칸, 점2분 9칸, 온음표 12칸)
-const TRIP_CODE = { 1: "8", 2: "q", 3: "q", 6: "h", 9: "hd", 12: "w" };
-function splitTrip(start, len, rest) {
-  const out = [];
-  let s = start, L = len;
-  while (L > 0) {
-    let take;
-    if (s % 3 === 0 && L >= 3) {
-      const beats = Math.floor(L / 3);
-      take = s === 0 && beats >= 4 ? 12 : s === 0 && beats >= 3 && !rest ? 9 : (s === 0 || s === 6) && beats >= 2 ? 6 : 3;
-    } else take = Math.min(L, 3 - (s % 3));
-    out.push({ start: s, len: take, code: TRIP_CODE[take], trip: take < 3, beat: Math.floor(s / 3) });
-    s += take; L -= take;
-  }
-  return out;
-}
-function notationTrip(p) {
-  const G = 12, n = p.tokens.length;
-  const ev = soundEvents(p);
-  const items = [];
-  if (!ev.length || ev[0].i > 0) items.push({ type: "rest", start: 0, len: ev.length ? ev[0].i : n });
-  for (const e of ev) {
-    if (e.type === "rest") { items.push({ type: "rest", start: e.i, len: e.len }); continue; }
-    items.push({ type: e.type === "mute" ? "mute" : "note", start: e.i, len: e.len, acc: e.acc, dir: e.type === "slide" ? null : e.dir, slide: e.type === "slide", pm: e.type === "pm", bass: e.type === "bass" || e.type === "alt", step: e.i });
-  }
-  const bars = Array.from({ length: p.bars }, () => []);
-  for (const it of items) {
-    let s = it.start, L = it.len, first = true;
-    while (L > 0) {
-      const b = Math.floor(s / G), room = Math.min(L, (b + 1) * G - s);
-      for (const pc of splitTrip(s - b * G, room, it.type === "rest")) {
-        bars[b].push({ ...it, start: pc.start, len: pc.len, code: pc.code, trip: pc.trip, beat: pc.beat, tie: !first && it.type !== "rest" });
         first = false;
       }
       s += room; L -= room;
@@ -330,7 +219,7 @@ export function barEvents(p, bar, cur, next) {
       // 앤티시페이션: 마지막 박에서 친 음이 마디를 넘어 울리면 다음 코드
       const v = withBass(pos >= p.grid - p.grid / 4 && pos + e.len > p.grid && next ? next : cur);
       const up = e.dir === "up";
-      if (e.type === "rest") { if (p.opts.cuts) out.push({ at, kind: "cut" }); continue; }
+      if (e.type === "rest") continue;
       // 피킹 방식(리듬 기초): 코드 대신 한 음
       if (p.opts.pick) {
         const m = pickMidi(v);
@@ -447,7 +336,6 @@ export const isHitCell = (p, i) => p.tokens[i] !== "." && p.tokens[i] !== "r";
 export function countLabels(grid) {
   if (grid === 16) return Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? String(i / 4 + 1) : ["", "e", "&", "a"][i % 4]));
   if (grid === 8) return Array.from({ length: 8 }, (_, i) => (i % 2 === 0 ? String(i / 2 + 1) : "&"));
-  if (grid === 12) return Array.from({ length: 12 }, (_, i) => (i % 3 === 0 ? String(i / 3 + 1) : i % 3 === 1 ? "tri" : "let"));
   return ["1", "2", "3", "4"];
 }
 

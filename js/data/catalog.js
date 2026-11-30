@@ -72,7 +72,7 @@ function scaleTasks({ modes = false, chordTones = false } = {}) {
 // 이전 구성(v1.7.0까지)의 레벨·과제 이름: 학습일지에 남은 기록 표시용
 const LEGACY_SCALE_LEVELS = { s1: "S1", s2: "S2", s3: "S3", s4: "S4", s5: "S5", s6: "S6" };
 // Rhythm: 예전 R3 Picking은 Technique 모듈로 옮김(기록 표시용)
-const LEGACY_RHYTHM = { levels: { r3: "R3 Picking (Technique로 이동)" }, tasks: { picking: "피킹 연습 (Technique로 이동)", comping: "컴핑 리듬 (패턴 익히기로 이동)", fingerstyle: "핑거스타일 (패턴 익히기로 이동)", percussive: "퍼커시브 (패턴 익히기로 이동)", "rhythm-reading": "리듬 읽기 (R2로 이동)" } };
+const LEGACY_RHYTHM = { levels: { r3: "R3 Picking (Technique로 이동)" }, tasks: { picking: "피킹 연습 (Technique로 이동)" } };
 const LEGACY_SCALE_TASKS = {
   "interval-finding": "Scale Interval Finding",
   "block-learning": "Block Scale Learning",
@@ -162,22 +162,24 @@ export const MODULES = [
   {
     id: "rhythm",
     name: "Rhythm",
-    sub: "리듬 기초 · 패턴 · 장르 · 읽기·받아 적기 · 프레이즈",
+    sub: "스트로크 · 컴핑 · 핑거 · 퍼커시브 · 프레이즈",
     stage: 5,
     levels: [
       {
-        id: "r1", name: "R1 Rhythm Basics · Patterns", desc: "4·8·16비트·셋잇단 박 위치·음 길이 기계 훈련(스트럼·피킹, 클릭 빼기), 스트로크·컴핑·핑거·퍼커시브 패턴, 장르별 리듬(바꿔 치기)",
+        id: "r1", name: "R1 Strumming", desc: "4·8·16비트, 다운·업, 악센트, 뮤트, 쉼표, 싱코페이션, 셔플, 16분 쪼개기(스트럼·피킹), 장르별 리듬, 리듬 읽기",
         tasks: [
-          { id: "rhythm-basics", name: "리듬 기초 · Rhythm Basics", type: "pattern", unit: UNIT.pattern8 },
-          { id: "strum-pattern", name: "패턴 익히기 · Patterns", type: "pattern", unit: UNIT.pattern8 },
-          { id: "genre-rhythm", name: "장르별 리듬 · Genre Rhythms", type: "pattern", unit: UNIT.pattern8 }
+          { id: "strum-pattern", name: "스트로크 패턴 · Strum Patterns", type: "pattern", unit: UNIT.pattern8 },
+          { id: "rhythm-basics", name: "리듬 기초 · 16분 쪼개기", type: "pattern", unit: UNIT.pattern8 },
+          { id: "genre-rhythm", name: "장르별 리듬 · Genre Rhythms", type: "pattern", unit: UNIT.pattern8 },
+          { id: "rhythm-reading", name: "리듬 읽기 · Rhythm Reading", type: "finding", unit: UNIT.reading10 }
         ]
       },
       {
-        id: "r2", name: "R2 Reading · Dictation", desc: "악보 보고 치기(리듬 읽기), 소리 듣고 칸에 적기(받아 적기)",
+        id: "r2", name: "R2 Comping · Fingerstyle · Percussive", desc: "코드 리듬·커팅·뮤트·싱코페이션 컴핑, 아르페지오·베이스+코드, 바디 타격·스트링 히트·팜뮤트",
         tasks: [
-          { id: "rhythm-reading", name: "리듬 읽기 · Rhythm Reading", type: "finding", unit: UNIT.reading10 },
-          { id: "rhythm-dictation", name: "리듬 받아 적기 · Dictation", type: "finding", unit: UNIT.reading10 }
+          { id: "comping", name: "컴핑 리듬 · Comping", type: "pattern", unit: UNIT.pattern8 },
+          { id: "fingerstyle", name: "핑거스타일 · Fingerstyle", type: "pattern", unit: UNIT.pattern8 },
+          { id: "percussive", name: "퍼커시브 · Percussive", type: "pattern", unit: UNIT.pattern8 }
         ]
       },
       {
@@ -334,13 +336,12 @@ const TASK_TOPICS = {
   "chords/c5/situation-card": tp([]),
   "chords/c6/genre-comping": tp([["blues-shuffle", "블루스 · 셔플"], ["ns-laidback", "네오소울 · 레이드백"], ["rnb-groove", "R&B · 그루브"], ["pop-strum", "팝 · 스트럼"], ["pop-ballad", "팝 · 발라드"], ["reggae", "팝 · 레게 스캥크"], ["funk-16", "펑크 · 16비트"], ["funk-chop", "펑크 · 한 코드 촙"], ["rock-8", "록 · 8비트"], ["rock-minor-8", "록 · 마이너 8비트"], ["metal-gallop", "메탈 · 갤럽"], ["jazz-charleston", "재즈 · 스윙(찰스턴)"], ["jazz-4", "재즈 · 포 투 더 바"], ["bossa", "재즈 · 보사노바"]]),
   "chords/c7/chord-melody": tp([["twinkle", "반짝반짝 작은 별"], ["airplane", "떴다 떴다 비행기"], ["ode-to-joy", "환희의 송가"], ["jingle-bells", "징글벨 후렴"]]),
-  "rhythm/r1/strum-pattern": tp([["4beat", "스트로크 4비트"], ["8beat", "스트로크 8비트"], ["16beat", "스트로크 16비트"], ["accent", "스트로크 악센트"], ["mute", "스트로크 뮤트(칙)"], ["rest", "스트로크 쉼표·끊어치기"], ["syncopation", "스트로크 싱코페이션"], ["shuffle", "스트로크 셔플"],
-    ["c-chord-rhythm", "컴핑 코드 리듬"], ["c-cutting", "컴핑 커팅"], ["c-mute", "컴핑 뮤트"], ["c-syncopation", "컴핑 싱코페이션"],
-    ["arpeggio", "핑거 아르페지오"], ["bass-chord", "핑거 베이스+코드(트래비스)"], ["body-hit", "퍼커시브 바디 타격"], ["string-hit", "퍼커시브 스트링 히트(슬랩)"], ["palm-mute", "퍼커시브 팜뮤트"]]),
-  "rhythm/r1/rhythm-basics": tp([["b4-pos", "4비트 · 박 위치"], ["b4-len", "4비트 · 음 길이"], ["b8-pos", "8비트 · 박 위치"], ["b8-len", "8비트 · 음 길이"], ["b16-pos", "16비트 · 박 위치"], ["b16-len", "16비트 · 음 길이"], ["t-pos", "셋잇단 · 박 위치"], ["t-len", "셋잇단 · 음 길이"]]),
+  "rhythm/r2/comping": tp([["chord-rhythm", "코드 리듬"], ["cutting", "커팅"], ["mute", "뮤트"], ["syncopation", "싱코페이션"]]),
+  "rhythm/r2/fingerstyle": tp([["arpeggio", "아르페지오"], ["bass-chord", "베이스+코드(트래비스)"]]),
+  "rhythm/r2/percussive": tp([["body-hit", "바디 타격"], ["string-hit", "스트링 히트(슬랩)"], ["palm-mute", "팜뮤트"]]),
+  "rhythm/r1/rhythm-basics": tp([["one", "한 칸(1·e·&·a)"], ["two", "두 칸 조합"], ["three", "세 칸 조합"], ["rand", "박마다 무작위"]]),
   "rhythm/r1/genre-rhythm": tp([["blues", "블루스"], ["neosoul", "네오소울"], ["rnb", "R&B"], ["pop", "팝"], ["funk", "펑크(Funk)"], ["rock", "록"], ["metal", "메탈"], ["jazz", "재즈"]]),
-  "rhythm/r2/rhythm-reading": tp([["4beat", "4비트"], ["8beat", "8비트"], ["16beat", "16비트"], ["accent", "악센트"], ["mute", "뮤트(칙)"], ["rest", "쉼표·끊어치기"], ["syncopation", "싱코페이션"], ["shuffle", "셔플"]]),
-  "rhythm/r2/rhythm-dictation": tp([["4beat", "4비트"], ["8beat", "8비트"], ["16beat", "16비트"], ["accent", "악센트"], ["mute", "뮤트(칙)"], ["rest", "쉼표·끊어치기"], ["syncopation", "싱코페이션"], ["shuffle", "셔플"]]),
+  "rhythm/r1/rhythm-reading": tp([["4beat", "4비트"], ["8beat", "8비트"], ["16beat", "16비트"], ["accent", "악센트"], ["mute", "뮤트(칙)"], ["rest", "쉼표·끊어치기"], ["syncopation", "싱코페이션"], ["shuffle", "셔플"]]),
   "ear/e3/chord-ear": tp([["triads", "트라이어드 5종"], ["sevenths", "7th 5종"], ["tensions", "텐션"], ["progressions", "코드 진행"]]),
   "ear/e3/melodic": [],
   "ear/e3/harmonic": []
