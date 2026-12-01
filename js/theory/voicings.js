@@ -414,6 +414,7 @@ export function allVoicings(rootPc, type) {
     add("Drop 3", dropVoicings(rootPc, type, { drop: 3 }));
     if (type !== "dim7") add("Shell", shellVoicings(rootPc, type));
   }
+  if (type === "6") { add("Drop 2", dropVoicings(rootPc, "6", { drop: 2 })); add("Shell", shellVoicings(rootPc, "6")); }   // v2.17.0 컴핑용 6코드
   if (TENSION_SHAPES[type]) add("텐션", tensionVoicings(rootPc, type));
   return groups;
 }

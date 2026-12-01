@@ -11,13 +11,13 @@ import { TUNING } from "../../theory/notes.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const DURS = [[48, "w", "온"], [24, "h", "2분"], [18, "q.", "점4분"], [12, "q", "4분"], [9, "e.", "점8분"], [6, "e", "8분"], [3, "s", "16분"], [4, "t", "셋잇단"]];
-const CODE = Object.fromEntries(DURS.map(([t, c]) => [t, c]));
+const CODE = { ...Object.fromEntries(DURS.map(([t, c]) => [t, c])), 1.5: "z", 4.5: "s.", 2: "x", 1: "y", 8: "u" };
 const SCALE_OPTS = ["minor-penta", "major-penta", "blues", "mixed-blues", "major", "natural-minor", "harmonic-minor", "dorian", "mixolydian", "lydian", "phrygian", "locrian", "melodic-minor"];
 const MAX_TICKS = 4 * 48;
 
 function toToken(e) {
   const pos = e.rest ? "-" : e.notes.map(n => `${n.s}-${n.f}`).join("+");
-  return `${pos}:${CODE[e.dur]}${e.bend ? "b" + e.bend : ""}${e.sl ? "sl" : ""}${e.rel ? "r" : ""}${e.h ? "h" : ""}${e.p ? "p" : ""}${e.vib ? "~" : ""}${e.chrom ? "c" : ""}${e.dead ? "X" : ""}${e.tap ? "T" : ""}`;
+  return `${pos}:${CODE[e.dur]}${e.bend ? "b" + e.bend : ""}${e.sl ? "sl" : ""}${e.rel ? "r" : ""}${e.h ? "h" : ""}${e.p ? "p" : ""}${e.vib ? "~" : ""}${e.chrom ? "c" : ""}${e.dead ? "X" : ""}${e.tap ? "T" : ""}${e.stac ? "S" : ""}${e.pm ? "M" : ""}`;
 }
 const blank = () => ({ id: null, name: "", scale: "minor-penta", key: 9, use: "f", feel: "straight", events: [] });
 

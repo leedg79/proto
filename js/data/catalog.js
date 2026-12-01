@@ -102,7 +102,7 @@ const LICK_TASKS = [
 // 릭 1개 연습(v2.10.0): 기본 릭 모음·장르·전체 목록에서 릭을 골라 들어감(과제 목록에는 안 보임)
 export const LICK_ONE = { id: "lick-one", name: "릭 연습 · Lick Practice", type: "lick", unit: { kind: "count", size: 1, label: "끝까지 3번 = 1회 (판정 켜면 통과 2번 = 1회)" }, hidden: true };
 // 장르 메뉴(이름만, 기타리스트는 licks/genre-data.js)
-export const LICK_GENRES = [["blues", "블루스"], ["neosoul", "네오소울"], ["rnb", "R&B"], ["pop", "팝"], ["funk", "펑크"], ["rock", "록"], ["metal", "메탈"], ["jazz", "재즈"]];
+export const LICK_GENRES = [["blues", "블루스"], ["neosoul", "네오소울"], ["rnb", "R&B"], ["pop", "팝"], ["funk", "펑크"], ["rock", "록"], ["metal", "메탈"], ["jazz", "재즈"], ["lesson", "레슨 과제"]];
 
 const MY_LICK_TASKS = [
   { id: "my-edit", name: "릭 입력·편집 · My Lick Editor", type: "reference", unit: UNIT.listOnly, reference: true },
@@ -208,8 +208,8 @@ export const MODULES = [
     levels: [
       ...LICK_LEVELS.map(l => ({ id: l.id, name: l.name, desc: l.desc, tasks: l.id === "l7" ? MY_LICK_TASKS : LICK_TASKS })),
       // 아래는 릭 홈에서 들어가는 메뉴(레벨 목록 화면에는 따로 그림)
-      { id: "basic", name: "기본 릭 모음", desc: "기존 릭 135개를 난이도 순서로", hidden: true, tasks: [LICK_ONE] },
-      ...LICK_GENRES.map(([id, name]) => ({ id: `g-${id}`, name, desc: `${name} 기타리스트 스타일 릭`, hidden: true, genre: id, tasks: [LICK_ONE] }))
+      { id: "basic", name: "기본 릭 모음", desc: "기본 릭 114개를 난이도 순서로", hidden: true, tasks: [LICK_ONE] },
+      ...LICK_GENRES.map(([id, name]) => ({ id: `g-${id}`, name, desc: id === "lesson" ? "레슨에서 받은 과제 악보(라인·컴핑)" : `${name} 기타리스트 스타일 릭`, hidden: true, genre: id, tasks: [LICK_ONE] }))
     ]
   },
   {
@@ -334,7 +334,7 @@ const TASK_TOPICS = {
   "chords/c5/position-lock": tp([["major251", "메이저 ii–V–I"], ["1625", "I–vi–ii–V"], ["minor251", "마이너 ii–V–i"], ["rnb-1-4", "Imaj7–IVmaj7"], ["pop", "팝 I–V–vi–IV"], ["pop-6415", "팝 vi–IV–I–V"], ["blues12", "12마디 블루스"]]),
   "chords/c5/top-note": tp([["major251", "메이저 ii–V–I"], ["1625", "I–vi–ii–V"], ["minor251", "마이너 ii–V–i"], ["rnb-1-4", "Imaj7–IVmaj7"], ["pop", "팝 I–V–vi–IV"], ["pop-6415", "팝 vi–IV–I–V"], ["blues12", "12마디 블루스"]]),
   "chords/c5/situation-card": tp([]),
-  "chords/c6/genre-comping": tp([["blues-shuffle", "블루스 · 셔플"], ["ns-laidback", "네오소울 · 레이드백"], ["rnb-groove", "R&B · 그루브"], ["pop-strum", "팝 · 스트럼"], ["pop-ballad", "팝 · 발라드"], ["reggae", "팝 · 레게 스캥크"], ["funk-16", "펑크 · 16비트"], ["funk-chop", "펑크 · 한 코드 촙"], ["rock-8", "록 · 8비트"], ["rock-minor-8", "록 · 마이너 8비트"], ["metal-gallop", "메탈 · 갤럽"], ["jazz-charleston", "재즈 · 스윙(찰스턴)"], ["jazz-4", "재즈 · 포 투 더 바"], ["bossa", "재즈 · 보사노바"]]),
+  "chords/c6/genre-comping": tp([["blues-shuffle", "블루스 · 셔플"], ["ns-laidback", "네오소울 · 레이드백"], ["rnb-groove", "R&B · 그루브"], ["pop-strum", "팝 · 스트럼"], ["pop-ballad", "팝 · 발라드"], ["reggae", "팝 · 레게 스캥크"], ["funk-16", "펑크 · 16비트"], ["funk-chop", "펑크 · 한 코드 촙"], ["rock-8", "록 · 8비트"], ["rock-minor-8", "록 · 마이너 8비트"], ["metal-gallop", "메탈 · 갤럽"], ["jazz-charleston", "재즈 · 스윙(찰스턴)"], ["jazz-4", "재즈 · 포 투 더 바"], ["jazz-cheek", "재즈 · Cheek To Cheek(레슨)"], ["bossa", "재즈 · 보사노바"]]),
   "chords/c7/chord-melody": tp([["twinkle", "반짝반짝 작은 별"], ["airplane", "떴다 떴다 비행기"], ["ode-to-joy", "환희의 송가"], ["jingle-bells", "징글벨 후렴"]]),
   "rhythm/r2/comping": tp([["chord-rhythm", "코드 리듬"], ["cutting", "커팅"], ["mute", "뮤트"], ["syncopation", "싱코페이션"]]),
   "rhythm/r2/fingerstyle": tp([["arpeggio", "아르페지오"], ["bass-chord", "베이스+코드(트래비스)"]]),

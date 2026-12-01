@@ -9,14 +9,17 @@ import { LICK_LEVELS } from "../../data/catalog.js";
 const mod = n => ((n % 12) + 12) % 12;
 const BEAT = 12, BAR = 48;
 // x = 16분 셋잇단(2틱), y = 1틱(12/8의 16분 셋잇단 근사용), u = 4분 셋잇단·12/8의 4분음표(8틱). "t+h"처럼 더하면 이어지는 긴 음
-const DUR = { w: 48, h: 24, "q.": 18, q: 12, "e.": 9, e: 6, s: 3, t: 4, x: 2, y: 1, u: 8 };
-const DUR_RE = "(?:w|h|q\\.|q|e\\.|e|s|t|x|y|u)";
+// v2.17.0: z = 32분음표(1.5틱), s. = 점16분(4.5틱) — 반 틱 단위도 정확히(타임키핑)
+const DUR = { w: 48, h: 24, "q.": 18, q: 12, "e.": 9, e: 6, "s.": 4.5, s: 3, t: 4, x: 2, z: 1.5, y: 1, u: 8 };
+const DUR_RE = "(?:w|h|q\\.|q|e\\.|e|s\\.|s|t|x|z|y|u)";
 
 // 릭 전용 스케일(검사·도수 표기용)
 export const EXTRA_SCALES = {
   "mixed-blues": { name: "블루스 혼합(메이저·마이너 펜타)", steps: [0, 2, 3, 4, 5, 6, 7, 9, 10] },
   "phrygian-dominant": { name: "믹솔리디안 ♭9♭13(하모닉 마이너 5번째 모드)", steps: [0, 1, 4, 5, 7, 8, 10] },
   altered: { name: "얼터드", steps: [0, 1, 3, 4, 6, 8, 10] },
+  // v2.17.0 레슨 컴핑: 텐션·경과 코드가 많아 스케일 검사 대신 모든 음 허용(코드 이름은 코드 줄에)
+  "chord-tones": { name: "코드 음(컴핑)", steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
   aeolian: { name: "Aeolian", steps: [0, 2, 3, 5, 7, 8, 10] }
 };
 export const stepsOf = id => (EXTRA_SCALES[id] || SCALES[id]).steps;
@@ -24,8 +27,8 @@ export const scaleNameOf = id => (EXTRA_SCALES[id] || SCALES[id]).name;
 
 const SUB_LEVEL = Object.fromEntries(LICK_LEVELS.flatMap(l => l.subs.map(([id]) => [id, l.id])));
 export const USE_NAMES = { f: "필인", i: "인트로", c: "클라이맥스", t: "턴어라운드", e: "엔딩", l: "라인", r: "리프", a: "아르페지오" };
-export const FEEL_NAMES = { straight: "스트레이트", shuffle: "셔플", triplet: "셋잇단" };
-export const TECH_NAMES = { b: "벤딩", r: "릴리스", h: "해머온", p: "풀오프", sl: "슬라이드", "~": "비브라토", ds: "더블스톱", c: "경과음", g: "꾸밈음 슬라이드", X: "데드 노트", T: "태핑" };
+export const FEEL_NAMES = { straight: "스트레이트", shuffle: "셔플", triplet: "셋잇단", swing: "스윙" };
+export const TECH_NAMES = { b: "벤딩", r: "릴리스", h: "해머온", p: "풀오프", sl: "슬라이드", "~": "비브라토", ds: "더블스톱", c: "경과음", g: "꾸밈음 슬라이드", X: "데드 노트", T: "태핑", S: "스타카토", M: "팜뮤트" };
 
 // "2-8+1-8:eb2~" → { notes:[{s,f}], dur, bend, rel, h, p, sl, vib, chrom, rest }
 export function parseToken(tok) {
@@ -51,6 +54,8 @@ export function parseToken(tok) {
   // v2.16.0: X = 데드 노트(음 높이 없이 "틱", 레이크도 이것으로), T = 오른손 태핑
   if (take(/X/)) ev.dead = true;
   if (take(/T/)) ev.tap = true;
+  if (take(/S/)) ev.stac = true;   // v2.17.0 스타카토(짧게 끊기, 컴핑 그루브)
+  if (take(/M/)) ev.pm = true;     // v2.17.0 팜뮤트(P.M.)
   if (rest) throw new Error(`기법 해석 불가: ${tok}`);
   ev.notes = ev.rest ? [] : pos.split("+").map(x => { const [s, f] = x.split("-").map(Number); return { s, f }; });
   return ev;
@@ -134,7 +139,7 @@ export const lickDifficulty = l => difficultyOf(l);
 // 해머·풀·슬라이드·릴리스는 같은 줄에서 방향이 맞아야 함
 export function validate(l) {
   const errs = [];
-  const maxBars = l.genreLick ? 8 : l.custom ? 4 : 2;
+  const maxBars = l.genre === "lesson" ? 32 : l.genreLick ? 8 : l.custom ? 4 : 2;   // 레슨 과제는 곡 단위라 32마디까지
   const maxFret = l.genreLick ? 24 : 17;
   if (l.ticks > maxBars * BAR) errs.push(`길이 ${l.ticks / BAR}마디 > ${maxBars}마디`);
   let prev = null;
@@ -211,7 +216,7 @@ export function realize(l, toKey = l.key) {
   const techs = new Set();
   for (const e of events) {
     if (e.bend) techs.add("b"); if (e.rel) techs.add("r"); if (e.h) techs.add("h"); if (e.p) techs.add("p");
-    if (e.sl) techs.add("sl"); if (e.grace) techs.add("g"); if (e.vib) techs.add("~"); if (e.notes.length > 1) techs.add("ds"); if (e.chrom) techs.add("c"); if (e.dead) techs.add("X"); if (e.tap) techs.add("T");
+    if (e.sl) techs.add("sl"); if (e.grace) techs.add("g"); if (e.vib) techs.add("~"); if (e.notes.length > 1) techs.add("ds"); if (e.chrom) techs.add("c"); if (e.dead) techs.add("X"); if (e.tap) techs.add("T"); if (e.stac) techs.add("S"); if (e.pm) techs.add("M");
   }
   return {
     ...l, key: toKey, delta: d, events, chords, notes, techs: [...techs],
@@ -260,7 +265,7 @@ export function difficultyParts(l) {
   for (const e of evs) {
     const m = ((e.at % 12) + 12) % 12;
     if ([1, 2, 3].includes(e.dur) || ![0, 4, 6, 8].includes(m)) { rhythm = 2; break; }
-    if ((m === 4 || m === 8) && l.feel !== "shuffle") rhythm = Math.max(rhythm, 1);
+    if ((m === 4 || m === 8) && l.feel !== "shuffle" && l.feel !== "swing") rhythm = Math.max(rhythm, 1);
   }
   const penta = (minorLike(l.scale) ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9]).map(x => mod(l.key + x));
   let outN = 0;

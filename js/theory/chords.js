@@ -18,6 +18,7 @@ export const CHORD_TYPES = {
   m7:    { name: "마이너7",       suffix: "m7",    intervals: [0, 3, 7, 10] },
   m7b5:  { name: "하프 디미니시드", suffix: "m7♭5", intervals: [0, 3, 6, 10] },
   dim7:  { name: "디미니시드7",   suffix: "dim7",  intervals: [0, 3, 6, 9] },
+  "6":   { name: "식스",          suffix: "6",     intervals: [0, 4, 7, 9] },   // v2.17.0 컴핑(C6 등)용 · 코드 사전 목록엔 안 넣음
   maj9:  { name: "메이저9",       suffix: "maj9",  intervals: [0, 4, 7, 11, 14] },
   "9":   { name: "도미넌트9",     suffix: "9",     intervals: [0, 4, 7, 10, 14] },
   m9:    { name: "마이너9",       suffix: "m9",    intervals: [0, 3, 7, 10, 14] },

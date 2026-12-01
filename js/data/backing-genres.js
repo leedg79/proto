@@ -11,7 +11,7 @@ export const BACKING_GENRES = [
   { id: "funk", name: "펑크(Funk)", progs: ["mixo-vamp", "dorian-vamp", "funk-i9"], styles: ["funk"] },
   { id: "rock", name: "록", progs: ["rock", "rock-minor", "blues12"], styles: ["rock", "straight"] },
   { id: "metal", name: "메탈", progs: ["metal-aeolian", "metal-phrygian", "locrian-vamp"], styles: ["metal"] },
-  { id: "jazz", name: "재즈", progs: ["major251", "minor251", "1625", "jazz-blues", "lydian-vamp"], styles: ["swing", "bossa", "smooth-jazz"] }
+  { id: "jazz", name: "재즈", progs: ["major251", "minor251", "1625", "jazz-blues", "lydian-vamp", "cheek-to-cheek"], styles: ["swing", "bossa", "smooth-jazz"] }
 ];
 
 export const genreById = id => BACKING_GENRES.find(g => g.id === id) || null;

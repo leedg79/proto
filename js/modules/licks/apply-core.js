@@ -80,7 +80,8 @@ const CHORD_OF = {
 };
 const NM = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const SUF = { "": "", m: "m", "7": "7", maj7: "maj7", m7: "m7", "ø7": "m7♭5" };
-const QUAL = name => (/m7♭5/.test(name) ? "ø7" : /maj7/.test(name) ? "maj7" : /m7/.test(name) ? "m7" : /7/.test(name) ? "7" : /^[A-G][♭♯]?m/.test(name) ? "m" : "");
+// v2.17.0: dim7·6·m9·13·(♭13) 같은 레슨 코드 이름도 반주 코드 종류로
+const QUAL = name => (/m7♭5|m7\(♭5\)|ø/.test(name) ? "ø7" : /dim/.test(name) ? "o7" : /maj7|M7|Δ/.test(name) ? "maj7" : /^[A-G][♭♯]?m(?!aj)/.test(name) ? (/7|9|11/.test(name) ? "m7" : "m") : /7|9|13/.test(name) ? "7" : /6/.test(name) ? "6" : "");
 
 export function callResponse(l) {
   const bars = Math.max(1, Math.ceil(l.ticks / BAR));
@@ -97,6 +98,6 @@ export function callResponse(l) {
     return list;
   };
   const one = Array.from({ length: bars }, (_, i) => ({ segs: segsFor(i) }));
-  const style = l.level === "l4" ? "swing" : l.feel === "shuffle" || ["blues", "mixed-blues"].includes(l.scale) ? "shuffle" : "straight";
+  const style = l.level === "l4" || l.feel === "swing" ? "swing" : l.feel === "shuffle" || ["blues", "mixed-blues"].includes(l.scale) ? "shuffle" : "straight";
   return { bars, custom: [...one, ...one], style };
 }

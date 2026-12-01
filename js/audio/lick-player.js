@@ -26,21 +26,21 @@ export async function playLick(lick, bpm = 80, { onEvent, countIn = 0, click = f
   const start = pre + countIn * spb;
   for (let k = 0; k < countIn; k++) drum("click", pre + k * spb, k === 0 ? 1 : 0.7, masterOut(ctx));
   if (click) for (let t = 0; t < lick.ticks; t += 12) drum("click", start + (t / 12) * spb, t % 48 === 0 ? 0.8 : 0.45, masterOut(ctx));
-  const swing = lick.feel === "shuffle";
+  const swing = lick.feel === "shuffle" || lick.feel === "swing";
   const at = tick => { const beat = tick / 12; if (!swing) return beat; const w = Math.floor(beat), f = beat - w; return Math.abs(f - 0.5) < 1e-6 ? w + 2 / 3 : beat; };
   const srcs = [];
   let prev = null;
   lick.events.forEach((e, i) => {
     const t = start + at(e.at) * spb;
     const end = start + at(e.at + e.dur) * spb;
-    const dur = Math.max(0.06, (end - t) * (e.rest ? 1 : 0.96));
+    const dur = Math.max(0.06, (end - t) * (e.rest ? 1 : e.stac ? 0.38 : 0.96));   // 스타카토는 짧게 끊음
     if (!e.rest && !silent && e.dead) {
       // 데드 노트: 뮤트 녹음으로 짧게 "틱"(줄마다)
       for (const n of e.notes) { const s = playNote("muted", TUNING[n.s - 1] + n.f, t, Math.min(dur, 0.09), { gain: 0.7, rel: 0.02 }); if (s) srcs.push(s); }
     } else if (!e.rest && !silent) {
       for (const n of e.notes) {
         const midi = TUNING[n.s - 1] + n.f;
-        const opts = { gain: e.notes.length > 1 ? 0.6 : 0.85, vib: e.vib, soft: e.h || e.p || e.tap };
+        const opts = { gain: e.notes.length > 1 ? 0.6 : 0.85, vib: e.vib, soft: e.h || e.p || e.tap, pm: !!e.pm };
         if (e.bend) opts.bend = e.bend;
         if (e.rel && prev && prev.bend) opts.release = prev.bend;
         if (e.sl && prev && !prev.rest) opts.slideFrom = TUNING[prev.notes[0].s - 1] + prev.notes[0].f;
