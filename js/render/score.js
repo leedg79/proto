@@ -10,7 +10,7 @@ export const scoreAvailable = () => !!VF();
 
 const NAMES_SHARP = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
 const NAMES_FLAT = ["c", "db", "d", "eb", "e", "f", "gb", "g", "ab", "a", "bb", "b"];
-const DUR = [[48, "w"], [36, "hd"], [24, "h"], [18, "qd"], [12, "q"], [9, "8d"], [6, "8"], [4.5, "16d"], [3, "16"], [1.5, "32"]];   // v2.17.0 점16분·32분
+const DUR = [[48, "w"], [36, "hd"], [24, "h"], [18, "qd"], [12, "q"], [9, "8d"], [6, "8"], [3, "16"]];
 
 function keyOf(midi, flats) {
   const m = midi + 12; // 8vb 표기
@@ -41,8 +41,7 @@ function segs(at, len) {
   let t = at;
   const end = at + len;
   while (t < end) {
-    // 1.5틱(32분) 단위까지 보통 음표
-    if ((t * 2) % 3 === 0 && ((end - t) * 2) % 3 === 0) { for (const p of pieces(end - t)) { out.push([t, ...p, false]); t += p[0]; } break; }
+    if (t % 3 === 0 && (end - t) % 3 === 0) { for (const p of pieces(end - t)) { out.push([t, ...p, false]); t += p[0]; } break; }
     const nb = Math.min(end, (Math.floor(t / 12) + 1) * 12);
     if (t % 3 !== 0 || (nb === end && (nb - t) % 3 !== 0)) { for (const p of tripPieces(nb - t)) { out.push([t, ...p]); t += p[0]; } continue; }
     const lb = Math.floor(end / 12) * 12;
@@ -88,7 +87,7 @@ function splitBars(events, ticks) {
 // 오선으로 나타낼 수 있는 길이인지(셋잇단 4·2틱, 또는 일반 음표 조각으로 정확히 나뉨)
 // 오선으로 그릴 수 있는지: 모든 조각 합이 원래 길이와 같으면 됨(셋잇단 조각 포함, 정수 틱이면 항상 됨)
 export function drawable(events) {
-  return events.every(e => Number.isInteger(e.at * 2) && Number.isInteger(e.dur * 2) && e.dur > 0 && segs(e.at, e.dur).reduce((a, p) => a + p[1], 0) === e.dur);
+  return events.every(e => Number.isInteger(e.at) && Number.isInteger(e.dur) && e.dur > 0 && segs(e.at, e.dur).reduce((a, p) => a + p[1], 0) === e.dur);
 }
 export const _segs = segs;
 export function scoreSvg(el, events, { chords = [], ticks = BAR, flats = false, active = -1, width = 520, tab = true, staff = true, perRow = 1 } = {}) {
@@ -106,7 +105,7 @@ export function scoreSvg(el, events, { chords = [], ticks = BAR, flats = false, 
   ctx.setFont("Arial", 10);
   const barW = (width - 20) / perRow;
   const chordAt = new Map(chords.map(c => [c.at, c.name]));
-  let prevStaff = null, prevTab = null, prevEv = null, prevRow = -1;
+  let prevStaff = null, prevTab = null, prevEv = null;
   const tagged = [];
 
   bars.forEach((list, b) => {
@@ -151,7 +150,6 @@ export function scoreSvg(el, events, { chords = [], ticks = BAR, flats = false, 
             sn.addModifier(new V.GraceNoteGroup([gn], true), 0);
           }
         }
-        if (!isRest && x2.e.stac && !x2.cont) sn.addModifier(new V.Articulation("a.").setPosition(V.Modifier.Position.BELOW), 0);
         if (!x2.cont && chordAt.has(x2.at) && !x2.pad) sn.addModifier(new V.Annotation(chordAt.get(x2.at)).setVerticalJustification(V.Annotation.VerticalJustify.TOP).setFont("Arial", 13, "bold"), 0);
         if (x2.idx === active && active >= 0) sn.setStyle({ fillStyle: "#e0a800", strokeStyle: "#e0a800" });
         sNotes.push(sn);
@@ -171,8 +169,6 @@ export function scoreSvg(el, events, { chords = [], ticks = BAR, flats = false, 
           }
           if (e.rel) tn.addModifier(new V.Annotation("R").setVerticalJustification(V.Annotation.VerticalJustify.TOP), 0);
           if (e.vib) tn.addModifier(new V.Vibrato(), 0);
-          if (e.pm && !x2.cont) tn.addModifier(new V.Annotation("P.M.").setFont("Arial", 9, "bold").setVerticalJustification(V.Annotation.VerticalJustify.TOP), 0);
-          if (e.stac) tn.addModifier(new V.Annotation("·").setFont("Arial", 16, "bold").setVerticalJustification(V.Annotation.VerticalJustify.BOTTOM), 0);
           if (x2.idx === active && active >= 0) tn.setStyle({ fillStyle: "#e0a800", strokeStyle: "#e0a800" });
         }
         tNotes.push(tn);
@@ -186,17 +182,16 @@ export function scoreSvg(el, events, { chords = [], ticks = BAR, flats = false, 
         if (tn) tripBufT.push(tn);
       } else if (tripBufS.length || tripBufT.length) { if (tripBufS.length) tripS.push(tripBufS); if (tripBufT.length) tripT.push(tripBufT); tripBufS = []; tripBufT = []; }
       // 해머·풀·슬라이드(TAB)
-      if (tab && !x2.cont && !isRest && (e.h || e.p || e.sl) && prevTab && prevEv && !prevEv.rest && prevRow === row) {   // 줄이 바뀌면 이음선 생략(대각선 방지)
+      if (tab && !x2.cont && !isRest && (e.h || e.p || e.sl) && prevTab && prevEv && !prevEv.rest) {
         const opts = { first_note: prevTab, last_note: tn, first_indices: [0], last_indices: [0] };
         const tie = e.sl ? (e.notes[0].f > prevEv.notes[0].f ? V.TabSlide.createSlideUp(opts) : V.TabSlide.createSlideDown(opts)) : e.h ? V.TabTie.createHammeron(opts) : V.TabTie.createPulloff(opts);
         tNotes.__ties = (tNotes.__ties || []).concat([tie]);
       }
       // 마디를 넘어 이어지는 음: 오선 붙임줄
       if (staff && x2.cont && prevStaff && !isRest) {
-        // v2.17.0 줄이 바뀌는 붙임줄은 새 줄 앞에서 들어오는 반쪽만(긴 대각선 방지)
-        sNotes.__ties = (sNotes.__ties || []).concat([new V.StaveTie({ first_note: prevRow === row ? prevStaff : null, last_note: sn, first_indices: e.notes.map((_, i) => i), last_indices: e.notes.map((_, i) => i) })]);
+        sNotes.__ties = (sNotes.__ties || []).concat([new V.StaveTie({ first_note: prevStaff, last_note: sn, first_indices: e.notes.map((_, i) => i), last_indices: e.notes.map((_, i) => i) })]);
       }
-      if (!x2.pad) { prevRow = row; prevStaff = sn || prevStaff; if (tn && !(tn instanceof V.GhostNote)) prevTab = tn; prevEv = isRest ? { rest: true } : e; }
+      if (!x2.pad) { prevStaff = sn || prevStaff; if (tn && !(tn instanceof V.GhostNote)) prevTab = tn; prevEv = isRest ? { rest: true } : e; }
     }
     if (tripBufS.length) tripS.push(tripBufS);
     if (tripBufT.length) tripT.push(tripBufT);

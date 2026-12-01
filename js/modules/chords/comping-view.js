@@ -99,10 +99,8 @@ export function mount(container, api) {
     $("#cmpChart").innerHTML = plan.bars.map((b, i) => `<div class="jam-bar ${i === bar ? "now" : ""}"><small>${i + 1}</small><b>${esc(b.name)}</b></div>`).join("");
     const cur = Math.max(0, bar), nxt = (cur + 1) % plan.bars.length;
     const box = (v, name) => (v ? `<figure class="chord-cell" data-midis="${v.notes.map(n => n.midi).join(",")}">${chordBoxSvg(v)}<figcaption>${esc(name)}</figcaption></figure>` : `<div class="muted small">${esc(name)}</div>`);
-    // 한 마디 두 코드면 운지 두 개를 나란히(앞 2박 · 뒤 2박)
-    const barBox = i => { const b = plan.bars[i], segs = b.segs || [b]; return segs.length > 1 ? `<div style="display:flex;gap:6px">${segs.map((sg, k) => box((plan.segVoicings[i] || [])[k], sg.name)).join("")}</div>` : box(plan.voicings[i], b.name); };
-    $("#cmpNow").innerHTML = barBox(cur);
-    $("#cmpNext").innerHTML = barBox(nxt);
+    $("#cmpNow").innerHTML = box(plan.voicings[cur], plan.bars[cur].name);
+    $("#cmpNext").innerHTML = box(plan.voicings[nxt], plan.bars[nxt].name);
     $("#cmpGrid").innerHTML = gridHtml(g.pattern, playing ? beat : -1);
     $("#cmpTip").textContent = g.tip;
     $("#cmpDemo").textContent = st.demo ? "시범 코드 끄기(내가 치기)" : "시범 코드 켜기(앱이 치기)";
@@ -113,7 +111,7 @@ export function mount(container, api) {
     try {
       await startBacking({
         prog: g.prog, key: st.key, style: g.style, bpm: st.bpm, compPattern: g.pattern, compInst: g.compInst,
-        voicer: (b, i, k) => { const v = k === undefined ? plan.voicings[i] : (plan.segVoicings[i] || [])[k]; return v ? v.notes.map(n => n.midi) : undefined; },
+        voicer: (b, i) => (plan.voicings[i] ? plan.voicings[i].notes.map(n => n.midi) : undefined) || undefined,
         onBar: (b, loop) => {
           bar = b;
           if (b === 0 && loop > 0) {

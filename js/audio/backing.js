@@ -6,10 +6,6 @@ const SHARP = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B�
 const FLAT_KEYS = new Set([5, 10, 3, 8, 1, 6]);
 const FLAT = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
 
-// Cheek To Cheek A 섹션 14마디 + 엔딩 2마디
-const CHEEK_A = ending => ["Imaj7|♯io7", "iim7|V7", "Imaj7|♯io7", "iim7|V7", "Imaj7|iim7", "♭iiio7|iiim7", "♭VII7♯11", "VI7|II7", "V7|iim7", "iiim7|IV7", "♭VII7♯11", "VI7", "iim7", "V7", ...ending];
-const CHEEK_B = ["iim7|V7", "I6|VI7", "iim7|V7", "I6|VI7", "iim7|V7", "I6|VI7", "iim7|V7", "I6"];
-
 export const PROGRESSIONS = {
   "blues12": { name: "12마디 블루스", bars: ["I7", "I7", "I7", "I7", "IV7", "IV7", "I7", "I7", "V7", "IV7", "I7", "V7"], style: "shuffle" },
   "blues12-quick": { name: "12마디 블루스(퀵 체인지)", bars: ["I7", "IV7", "I7", "I7", "IV7", "IV7", "I7", "I7", "V7", "IV7", "I7", "V7"], style: "shuffle" },
@@ -36,13 +32,7 @@ export const PROGRESSIONS = {
   "metal-aeolian": { name: "메탈 i–♭VI–♭VII–i", bars: ["i", "♭VI", "♭VII", "i"], style: "metal" },
   "metal-phrygian": { name: "메탈 프리지안 i–♭II", bars: ["i", "♭II", "i", "♭II"], style: "metal" },
   "lydian-vamp": { name: "리디안 뱀프 Imaj7–II7", bars: ["Imaj7", "II7", "Imaj7", "II7"], style: "smooth-jazz" },
-  "locrian-vamp": { name: "로크리안 뱀프 iø7–♭IImaj7", bars: ["iø7", "♭IImaj7", "iø7", "♭IImaj7"], style: "metal" },
-  // v2.17.0 레슨 과제: Cheek To Cheek(Irving Berlin) iReal 차트를 펼친 72마디 — A(1번 엔딩) A(2번 엔딩) B B C A(2번 엔딩, D.C. al 2nd ending)
-  "cheek-to-cheek": { name: "Cheek To Cheek", bars: [
-    ...CHEEK_A(["iiim7|VI7", "iim7|V7"]), ...CHEEK_A(["I6", "I6"]), ...CHEEK_B, ...CHEEK_B,
-    "im7", "im7", "♭iiim7", "♭VI7", "iiø7", "V7|♯vo7", "vim7", "iim7|V7",
-    ...CHEEK_A(["I6", "I6"])
-  ], style: "swing" }
+  "locrian-vamp": { name: "로크리안 뱀프 iø7–♭IImaj7", bars: ["iø7", "♭IImaj7", "iø7", "♭IImaj7"], style: "metal" }
 };
 export const STYLES = {
   straight: "스트레이트(록·팝)", shuffle: "셔플(블루스)", swing: "스윙(재즈)", bossa: "보사노바", reggae: "레게(원 드롭)",
@@ -59,16 +49,15 @@ const DEGREE = { i: 0, ii: 2, iii: 4, iv: 5, v: 7, vi: 9, vii: 11 };
 // 코드 종류 → 구성음(반음)
 export const QUALITY = {
   "": [0, 4, 7], m: [0, 3, 7], "7": [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
-  "ø7": [0, 3, 6, 10], "7♭9": [0, 4, 7, 10, 13],
-  "6": [0, 4, 7, 9], o7: [0, 3, 6, 9], "7♯11": [0, 4, 7, 10, 18]   // v2.17.0
+  "ø7": [0, 3, 6, 10], "7♭9": [0, 4, 7, 10, 13]
 };
-const SUFFIX = { "": "", m: "m", "7": "7", maj7: "maj7", m7: "m7", "ø7": "m7♭5", "7♭9": "7(♭9)", "6": "6", o7: "dim7", "7♯11": "7(♯11)" };
+const SUFFIX = { "": "", m: "m", "7": "7", maj7: "maj7", m7: "m7", "ø7": "m7♭5", "7♭9": "7(♭9)" };
 
 // "iiø7" → { root: 키 기준 반음, quality }
 export function parseRoman(tok) {
-  const m = /^([♭♯]?)([ivIV]+)(.*)$/.exec(tok);
+  const m = /^(♭?)([ivIV]+)(.*)$/.exec(tok);
   if (!m) throw new Error("진행 해석 불가: " + tok);
-  const flat = m[1] === "♭" ? -1 : m[1] === "♯" ? 1 : 0;
+  const flat = m[1] ? -1 : 0;
   const deg = DEGREE[m[2].toLowerCase()] + flat;
   const lower = m[2] === m[2].toLowerCase();
   let q = m[3];
@@ -192,7 +181,7 @@ export function buildBacking({ prog = "blues12", key = 9, style = null, compPatt
         ev.push({ part: "bass", beat: t0 + at, dur: 0.9, midi: R2, vel: 0.9 });
         if (sg.beats >= 2) ev.push({ part: "bass", beat: t0 + at + 1, dur: 0.9, midi: R2 + (st === "swing" ? iv[2] : 7), vel: 0.8 });
         if (comp) {
-          const v2 = (voicer && voicer(sg, i, b.segs.indexOf(sg))) || voicing(sg.rootPc, sg.quality);   // 컴핑 화면이 고른 운지(코드마다)
+          const v2 = voicing(sg.rootPc, sg.quality);
           const hits = compPattern ? compPattern.filter(h => h.b >= at && h.b < at + sg.beats) : st === "swing" ? [{ b: at, d: 0.7 }, ...(sg.beats >= 2 ? [{ b: at + 1.5, d: 0.3 }] : [])] : [{ b: at, d: Math.min(0.9, sg.beats - 0.1) }];
           for (const h of hits) ev.push({ part: "comp", beat: t0 + h.b, dur: h.mute ? 0.08 : h.d ?? 0.4, midis: v2, vel: 0.48, up: !!h.up, mute: !!h.mute });
         }

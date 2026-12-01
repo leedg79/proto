@@ -93,16 +93,16 @@ test("코드 멜로디: 4곡 × 3레벨 × 5키, 코드 전환 규칙·맨 위 �
   }
 });
 
-test("소에지마 릭 22개(v2.17.0 Life is Better 12개 추가): 4/4 길이·검사 통과·난이도", async () => {
+test("소에지마 릭 10개: 4/4 길이·검사 통과·난이도", async () => {
   const L = await import("../js/modules/licks/lick-core.js");
   const sj = L.GENRE_LICKS.filter(l => l.player === "soejima");
-  assert.equal(sj.length, 22);
+  assert.equal(sj.length, 10);
   for (const l of sj) {
     assert.equal(l.ticks % 48, 0, `${l.id} 마디 길이`);
     assert.deepEqual(L.validate(l), [], `${l.id} 검사`);
     assert.equal(l.genre, "neosoul");
   }
-  assert.deepEqual(sj.slice(0, 10).map(l => l.diff), [3, 2, 2, 2, 2, 2, 1, 2, 2, 1]);
+  assert.deepEqual(sj.map(l => l.diff), [3, 2, 2, 2, 2, 2, 1, 2, 2, 1]);
 });
 
 test("틀린 자리: 음마다 판정·누적", async () => {

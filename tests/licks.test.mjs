@@ -84,12 +84,12 @@ test("릭 활용: 옮기기·변형·주고받기 코드", async () => {
   }
 });
 
-test("장르 릭 자리: 장르 8개 + 레슨 과제·기타리스트, 줄 형식으로 넣으면 메뉴·검색·난이도에 반영", async () => {
+test("장르 릭 자리: 장르 8개·기타리스트, 줄 형식으로 넣으면 메뉴·검색·난이도에 반영", async () => {
   const L = await import("../js/modules/licks/lick-core.js");
   const { LICK_GENRES, findTask, topicsFor } = await import("../js/data/catalog.js");
-  assert.deepEqual(LICK_GENRES.map(g => g[0]), ["blues", "neosoul", "rnb", "pop", "funk", "rock", "metal", "jazz", "lesson"]);
+  assert.deepEqual(LICK_GENRES.map(g => g[0]), ["blues", "neosoul", "rnb", "pop", "funk", "rock", "metal", "jazz"]);
   assert.deepEqual(L.GENRES.map(g => g.id), LICK_GENRES.map(g => g[0]));
-  assert.ok(L.GENRES.filter(g => g.id !== "lesson").every(g => g.players.length >= 4 && new Set(g.players.map(p => p.id)).size === g.players.length));
+  assert.ok(L.GENRES.every(g => g.players.length >= 4 && new Set(g.players.map(p => p.id)).size === g.players.length));
   assert.ok(L.GENRES.find(g => g.id === "blues").players.some(p => p.id === "srv"));
   for (const [id] of LICK_GENRES) { assert.ok(findTask("licks", `g-${id}`, "lick-one")); assert.deepEqual(topicsFor("licks", `g-${id}`, "lick-one"), []); }
   assert.equal(L.basicLicksSorted().length, 114);
@@ -169,41 +169,4 @@ test("v2.16.0 새 표기: X 데드 노트(판정·스케일 검사 제외), T �
   assert.ok(j.techs.includes("X"));
   assert.ok(L.realize(L.lickById("JM-03")).techs.includes("T"));
   assert.ok(j.notes.length < j.events.filter(e => !e.rest).reduce((a, e) => a + e.notes.length, 0));
-});
-
-test("v2.17.0 32분음표·점16분·스타카토·팜뮤트, 레슨 과제 32마디", async () => {
-  assert.equal(L.parseToken("1-5:z").dur, 1.5);
-  assert.equal(L.parseToken("2-7:s.h").dur, 4.5);
-  const st = L.parseToken("4-6+3-7+2-8:eS"); assert.equal(st.stac, true); assert.equal(st.dur, 6);
-  assert.equal(L.parseToken("1-9+2-9:sM").pm, true);
-  const { GENRE_LICK_ROWS } = await import("../js/modules/licks/genre-data.js");
-  L.setGenreRows(GENRE_LICK_ROWS);
-  const ls = L.genreLicks({ genre: "lesson" });
-  assert.deepEqual(ls.map(l => l.id).sort(), ["JBC-00", "JBC-01", "JBC-02", "JBS-00", "JBS-01", "JBS-02", "JBS-03", "JBS-04", "JBS-05", "JBS-06", "JBS-07", "LIB-1", "LIB-2", "LIB-3"]);
-  for (const l of ls) { assert.deepEqual(L.validate(l), [], l.id); assert.equal(l.ticks % 48, 0, l.id); }
-  // Life is Better 세 구간 = 51마디, 마디 경계가 붙임줄과 맞음
-  assert.equal(["LIB-1", "LIB-2", "LIB-3"].reduce((a, id) => a + L.lickById(id).ticks, 0), 51 * 48);
-  assert.equal(L.lickById("JBC-00").ticks, 25 * 48);
-  assert.ok(L.lickById("LIB-2").events.some(e => e.dur === 1.5));
-  assert.ok(L.lickById("JBC-01").events.filter(e => e.stac).length >= 4);
-  assert.equal(L.lickById("JBS-00").feel, "swing");
-  const { drawable } = await import("../js/render/score.js");
-  for (const l of ls) assert.ok(drawable(L.realize(l).events), l.id);
-});
-
-test("v2.17.0 Cheek To Cheek 컴핑: 72마디, 한 마디 두 코드마다 운지, dim7·6·7♯11", async () => {
-  const B = await import("../js/audio/backing.js");
-  const C = await import("../js/modules/chords/comping-core.js");
-  assert.equal(B.PROGRESSIONS["cheek-to-cheek"].bars.length, 72);
-  assert.equal(B.chordName(0, "♯io7"), "C♯dim7");
-  assert.equal(B.chordName(0, "I6"), "C6");
-  assert.equal(B.chordName(0, "♭VII7♯11"), "B♭7(♯11)");
-  for (const k of [0, 3, 7]) {
-    const p = C.progVoicings("cheek-to-cheek", k, "shell");
-    assert.equal(p.segVoicings.flat().filter(v => !v).length, 0, `키 ${k}`);
-    assert.equal(p.segVoicings[0].length, 2);
-  }
-  assert.ok(C.GENRES["jazz-cheek"].pattern.every(h => h.d <= 0.3));   // 레슨 메모: 짧게(스타카토)
-  const bk = B.buildBacking({ prog: "cheek-to-cheek", key: 0, voicer: (b, i, k) => (k === 1 ? [60, 64, 67] : undefined) });
-  assert.ok(bk.events.some(e => e.part === "comp" && e.midis && e.midis.join() === "60,64,67"));
 });
