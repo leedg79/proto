@@ -144,7 +144,8 @@ export function startDeck(rootPc, scaleId, rand = Math.random, regionId = null) 
 export { NAMES };
 
 // ── 연습 구간(프렛 범위) ──
-// 세션 시작 때 고른 구간 안에 모든 문제의 모양을 배치함
+// 세션 시작 때 고른 구간 근처에 모양을 배치함(블록 폭이 4~6프렛으로 정해져 있어 구간 밖으로 걸칠 수 있음)
+// v2.17.0: 문제 문구에는 고른 구간 대신 실제 정답 모양의 프렛 범위(b.lo~b.hi)를 적음
 export const REGIONS = [["0-4", "0~4프렛"], ["2-6", "2~6프렛"], ["5-9", "5~9프렛"], ["7-11", "7~11프렛"], ["9-13", "9~13프렛"], ["12-16", "12~16프렛"], ["random", "문제마다 무작위"]];
 export function regionRange(id, rand = Math.random) {
   const fixed = REGIONS.filter(r => r[0] !== "random");
@@ -176,7 +177,7 @@ export function rootDeck({ scaleId, order = "random", startPc = 0, regionId = "5
     const b = placeIn(pc, scaleId, region);
     return {
       kind: "root", scaleId, rootPc: pc, region,
-      title: scaleTitle(pc, scaleId), main: keyName(pc, scaleId), sub: `${region.label}에서 · ${SCALES[scaleId].name}`,
+      title: scaleTitle(pc, scaleId), main: keyName(pc, scaleId), sub: `${b.lo}~${b.hi}프렛에서 · ${SCALES[scaleId].name}`,
       shape: shapeNotes(b), lo: b.lo, hi: b.hi, answer: `${SCALES[scaleId].mode ? "포지션" : "블록"} ${b.index} · ${b.lo}~${b.hi}프렛`,
       ...promptView(b)
     };
@@ -194,7 +195,7 @@ export function modeDeck({ rootPc, modes, regionId = "5-9" }, rand = Math.random
     const changedDeg = prevPcs ? scalePcs(rootPc, m).filter(x => !prevPcs.has(x)).map(x => degreeOf(x - rootPc, m)) : [];
     const p = {
       kind: "mode", scaleId: m, rootPc, region,
-      title: `${keyName(rootPc, "major")} 근음 · 모드 전환`, main: SCALES[m].name, sub: `${region.label}에서 · ${keyName(rootPc, m)} ${SCALES[m].name}`,
+      title: `${keyName(rootPc, "major")} 근음 · 모드 전환`, main: SCALES[m].name, sub: `${b.lo}~${b.hi}프렛에서 · ${keyName(rootPc, m)} ${SCALES[m].name}`,
       shape: shapeNotes(b), changed, lo: b.lo, hi: b.hi,
       answer: prev ? (changedDeg.length ? `${SCALES[prev].name}에서 바뀐 음: ${changedDeg.join("·")}` : `${SCALES[prev].name}와 같은 음`) : `${b.lo}~${b.hi}프렛`,
       ...promptView(b)

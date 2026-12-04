@@ -15,6 +15,7 @@
   --m-rhythm: #ffb86b;
   --m-scales: #c9a0ff;
   --m-ear: #6be3e0;
+  --m-free: #ff7a6b;
   --m-licks: #ff8fb8;
   --m-technique: #ffe36b;
   --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
@@ -913,3 +914,6 @@ span.pc-chip { cursor: default; }
 .kc-row b { font-size: 11.5px; color: var(--muted); font-weight: 500; }
 .kc-c { background: var(--panel-2, #212C45); border-radius: 8px; padding: 3px 2px; text-align: center; font-size: 11.5px; line-height: 1.25; overflow-wrap: anywhere; min-height: 30px; }
 .kc-c small { display: block; font-size: 9.5px; color: var(--muted); }
+/* v2.17.0 레슨 기록 가져오기 */
+.lesson-paste { width: 100%; box-sizing: border-box; margin-top: 10px; min-height: 64px; border-radius: 12px; border: 1px solid var(--line, #2a3654); background: var(--btn, #212C45); color: inherit; padding: 10px; font: 13px/1.4 ui-monospace, monospace; resize: vertical; }
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }

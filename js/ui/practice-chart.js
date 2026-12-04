@@ -1,7 +1,7 @@
 // 홈 연습량 꺾은선 그래프 (SVG 문자열)
 // v2.12.1: 총량(흰 선)은 항상, 모듈별 선은 색상 칩으로 켠 것만(모듈 색 = 메뉴 색)
 const W = 326, H = 124, L = 28, R = 10, T = 8, B = 20;
-export const MOD_COLOR = { notes: "#a6f36b", chords: "#78a9ff", scales: "#c9a0ff", rhythm: "#ffb86b", technique: "#ffe36b", licks: "#ff8fb8", ear: "#6be3e0" };
+export const MOD_COLOR = { notes: "#a6f36b", chords: "#78a9ff", scales: "#c9a0ff", rhythm: "#ffb86b", technique: "#ffe36b", licks: "#ff8fb8", ear: "#6be3e0", free: "#ff7a6b" };
 const TOTAL = "#f1f4fa";
 function niceMax(v) {
   if (v <= 30) return 30;

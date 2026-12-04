@@ -41,7 +41,8 @@ export const SESSION_TYPES = {
   transcribe: "채보",
   reference: "사전",
   lick: "릭 연습",
-  technique: "테크닉"
+  technique: "테크닉",
+  free: "자유 연습"
 };
 
 const CHORD_TASKS = [
@@ -270,12 +271,16 @@ export function findTask(moduleId, levelId, taskId) {
 }
 
 // 학습일지 표시용 이름 (기록에 남은 id가 목록에서 사라져도 id를 그대로 보여줌)
+// Free practice: 앱 밖에서 한 연습(레슨 매니저에서 가져온 기록). 메뉴에는 없고 학습일지·홈 그래프에만 나옴
+export const FREE_NAME = "Free practice";
 export function moduleName(id) {
+  if (id === "free") return FREE_NAME;
   const m = findModule(id);
   return m ? m.name : id;
 }
 
 export function levelName(moduleId, levelId) {
+  if (moduleId === "free") return levelId === "lesson" ? "레슨 과제" : levelId;
   const l = findLevel(moduleId, levelId);
   if (l) return l.name;
   if (moduleId === "scales" && LEGACY_SCALE_LEVELS[levelId]) return `${LEGACY_SCALE_LEVELS[levelId]} (이전 구성)`;
@@ -284,6 +289,7 @@ export function levelName(moduleId, levelId) {
 }
 
 export function taskName(moduleId, levelId, taskId) {
+  if (moduleId === "free") return taskId === "lesson-song" ? "레슨 매니저 곡 연습" : taskId;
   const t = findTask(moduleId, levelId, taskId);
   if (t) return t.name;
   if (moduleId === "scales" && LEGACY_SCALE_TASKS[taskId]) return `${LEGACY_SCALE_TASKS[taskId]} (이전 구성)`;
@@ -294,6 +300,8 @@ export function taskName(moduleId, levelId, taskId) {
 }
 
 export const MODULE_ORDER = MODULES.map(m => m.id);
+// 학습일지 표시 순서(메뉴 모듈 + Free practice)
+export const JOURNAL_ORDER = [...MODULE_ORDER, "free"];
 
 // ── 학습 주제 (세션 시작 전 선택, 1개 이상 복수 선택 가능) ──
 // 레벨 공통 주제. 과제별로 다른 경우는 TASK_TOPICS가 우선함

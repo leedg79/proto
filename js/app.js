@@ -1,5 +1,5 @@
 // FRET LAB 1단계: 화면 라우터와 화면 구성
-import { MODULES, findModule, findLevel, findTask, moduleName, levelName, taskName, SESSION_TYPES, MODULE_ORDER, topicsFor, topicLabel } from "./data/catalog.js";
+import { MODULES, findModule, findLevel, findTask, moduleName, levelName, taskName, SESSION_TYPES, MODULE_ORDER, JOURNAL_ORDER, topicsFor, topicLabel } from "./data/catalog.js";
 import * as Store from "./core/storage.js";
 import { STEPS, COURSES, courseItem, itemCount } from "./data/courses.js";
 import { practiceChartSvg, fmtMin, MOD_COLOR, defaultShown } from "./ui/practice-chart.js";
@@ -7,6 +7,7 @@ import * as S from "./core/session.js";
 import { formatDuration, formatShort, localDateKey } from "./core/clock.js";
 import * as J from "./core/journal.js";
 import * as B from "./core/backup.js";
+import * as LI from "./core/lesson-import.js";
 import * as Metro from "./audio/metronome.js";
 import * as NoteFinder from "./modules/notes/finder-view.js";
 import * as RandomChord from "./modules/chords/random-view.js";
@@ -45,7 +46,7 @@ import { micLevel, isMicOpen } from "./audio/mic.js";
 import { summary as evalSummary, summaryText as evalText } from "./eval/eval-core.js";
 import { paintRef, heatLevels } from "./render/marks.js";
 
-const APP_VERSION = "2.16.1";
+import { APP_VERSION } from "./version.js";
 
 // 구현된 과제의 연습 화면 (모듈/과제 → 화면 모듈)
 // 화면 모듈: settingsHtml, bindSettings, readSettings, mount, clearFinder
@@ -98,7 +99,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const view = $("#view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const modColor = id => `var(--m-${MODULE_ORDER.includes(id) ? id : "notes"})`;
+const modColor = id => `var(--m-${JOURNAL_ORDER.includes(id) ? id : "notes"})`;
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 const pad = n => String(n).padStart(2, "0");
 
@@ -1008,8 +1009,8 @@ function figs(acc) {
 }
 
 function moduleRows(mods) {
-  const max = Math.max(1, ...MODULE_ORDER.map(id => (mods[id] ? mods[id].sec : 0)));
-  return `<div class="mod-rows">${MODULE_ORDER.map(id => {
+  const max = Math.max(1, ...JOURNAL_ORDER.map(id => (mods[id] ? mods[id].sec : 0)));
+  return `<div class="mod-rows">${JOURNAL_ORDER.map(id => {
     const a = mods[id] || { sec: 0, units: 0 };
     return `<div class="mod-row" style="--c:${modColor(id)}">
       <div class="name"><span class="dot"></span>${esc(moduleName(id))}</div>
@@ -1058,7 +1059,7 @@ function drawYear(list, y) {
       return `<button type="button" class="month-cell ${mo.sessions ? "" : "empty"}" data-jt="journal/m/${y}-${pad(i + 1)}">
         <div class="mn">${i + 1}월</div>
         <div class="mt">${mo.sessions ? `${formatShort(mo.sec)} · ${mo.units}회` : "기록 없음"}</div>
-        <div class="stack">${MODULE_ORDER.filter(id => mo.modules[id]).map(id => `<i style="--c:${modColor(id)};width:${(mo.modules[id].sec / total) * 100}%"></i>`).join("")}</div>
+        <div class="stack">${JOURNAL_ORDER.filter(id => mo.modules[id]).map(id => `<i style="--c:${modColor(id)};width:${(mo.modules[id].sec / total) * 100}%"></i>`).join("")}</div>
       </button>`;
     }).join("")}</div>`;
 }
@@ -1085,14 +1086,14 @@ function drawMonth(list, y, m) {
         return `<button type="button" class="day ${info ? "has" : ""} ${key === todayKey ? "today" : ""}" data-jt="journal/d/${key}">
           <span class="dn">${d}</span>
           ${info ? `<span class="dm">${info.sec >= 60 ? Math.round(info.sec / 60) + "분" : info.sec + "초"}</span>
-          <span class="dots">${MODULE_ORDER.filter(id => info.modules[id]).map(id => `<span class="dot" style="--c:${modColor(id)}"></span>`).join("")}</span>` : ""}
+          <span class="dots">${JOURNAL_ORDER.filter(id => info.modules[id]).map(id => `<span class="dot" style="--c:${modColor(id)}"></span>`).join("")}</span>` : ""}
         </button>`;
       }).join("")}
     </div>
     <div class="section-title">${m}월 합계</div>
     ${summaryStats(s.totals)}
     <div class="section-title">모듈 · 레벨별 누적</div>
-    ${s.totals.sessions ? `<div class="tree">${MODULE_ORDER.filter(id => s.modules[id]).map(id => {
+    ${s.totals.sessions ? `<div class="tree">${JOURNAL_ORDER.filter(id => s.modules[id]).map(id => {
       const mo = s.modules[id];
       return `<div class="tree-mod" style="--c:${modColor(id)}">
         <div class="hd"><span style="display:flex;gap:8px;align-items:center"><span class="dot"></span>${esc(moduleName(id))}</span>${figs(mo)}</div>
@@ -1117,7 +1118,7 @@ function drawDay(list, key) {
       <button type="button" data-jt="journal/d/${shiftDate(key, 1)}" aria-label="다음 날">›</button></div>
     ${summaryStats(s.totals)}
     <div class="section-title">모듈 · 레벨 · 과제별</div>
-    ${s.totals.sessions ? `<div class="tree">${MODULE_ORDER.filter(id => s.modules[id]).map(id => {
+    ${s.totals.sessions ? `<div class="tree">${JOURNAL_ORDER.filter(id => s.modules[id]).map(id => {
       const mo = s.modules[id];
       return `<div class="tree-mod" style="--c:${modColor(id)}">
         <div class="hd"><span style="display:flex;gap:8px;align-items:center"><span class="dot"></span>${esc(moduleName(id))}</span>${figs(mo)}</div>
@@ -1141,7 +1142,7 @@ function logItem(r) {
   const reasons = { user: "직접", auto: "앱 이탈", restore: "앱 재실행" };
   return `<details class="log-item" style="--c:${modColor(r.module)}">
     <summary>
-      <span class="t">${hm(r.startedAt)}</span>
+      <span class="t">${r.module === "free" ? "레슨" : hm(r.startedAt)}</span>
       <span class="m"><span style="display:inline-flex;gap:6px;align-items:center"><span class="dot"></span>${esc(moduleName(r.module))}</span>
         <small>${esc(levelName(r.module, r.level))} · ${esc(taskName(r.module, r.level, r.task))}${r.topics && r.topics.length ? " · " + esc(topicLabel(r.module, r.level, r.task, r.topics)) : ""}</small></span>
       <span class="r">${formatDuration(r.activeSec)}<small>완료 ${r.completedUnits}회</small></span>
@@ -1161,6 +1162,7 @@ function logItem(r) {
         <dt>일시정지</dt><dd>${r.pauses.length}회 · ${formatDuration(pauseSec)}${r.pauses.length ? `<br><span class="muted small">${r.pauses.map(p => `${hm(p.from)}~${hm(p.to)} ${reasons[p.reason] || p.reason}`).join(", ")}</span>` : ""}</dd>
         <dt>완료 횟수</dt><dd>${r.completedUnits}회</dd>
         ${r.eval ? `<dt>연주 평가</dt><dd>${esc(evalText(evalSummary(r.eval)))}${evalSummary(r.eval).top.length ? `<br><span class="muted small">자주 틀린 곳: ${evalSummary(r.eval).top.map(x => `${esc(x.label)} ${x.n}회`).join(", ")}</span>` : ""}</dd>` : ""}
+        ${r.options && r.options.source === "lesson-manager" ? `<dt>가져온 기록</dt><dd>레슨 매니저 · 그날 연습 ${r.options.n || 0}회${r.options.lessonDate ? ` · 과제 날짜 ${esc(r.options.lessonDate)}` : ""}<br><span class="muted small">날짜별 합계라 시작·종료 시각은 정오로 표시함</span></dd>` : ""}
         ${r.options && r.options.timeLimit ? `<dt>설정</dt><dd>제한시간 ${r.options.timeLimit}초</dd>` : ""}
         ${r.options && r.options.bpm ? `<dt>설정</dt><dd>${r.options.style ? `${esc((PLAY_KEYS.find(k => k.pc === r.options.key) || {}).name || "")} 장조 · ${esc((PLAY_STYLES[r.options.style] || {}).name || r.options.style)} · ` : ""}시작 BPM ${r.options.bpm}</dd>` : ""}
       </dl>
@@ -1183,7 +1185,7 @@ function renderLog(filter) {
   view.innerHTML = `<div class="empty-state">기록을 불러오는 중</div>`;
   Store.getAllSessions().then(list => {
     const now = new Date();
-    const sel = filter && MODULE_ORDER.includes(filter) ? filter : "all";
+    const sel = filter && JOURNAL_ORDER.includes(filter) ? filter : "all";
     const rows = list.filter(r => sel === "all" || r.module === sel).sort((a, b) => b.startedAtMs - a.startedAtMs);
     const groups = new Map();
     for (const r of rows) { if (!groups.has(r.date)) groups.set(r.date, []); groups.get(r.date).push(r); }
@@ -1191,7 +1193,7 @@ function renderLog(filter) {
       ${journalTabs("log", now.getFullYear(), now.getMonth() + 1, now.getDate())}
       <div class="filters">
         <button type="button" class="chip ${sel === "all" ? "sel" : ""}" data-jt="log">전체 ${list.length}</button>
-        ${MODULE_ORDER.map(id => `<button type="button" class="chip ${sel === id ? "sel" : ""}" data-jt="log/${id}">${esc(moduleName(id))}</button>`).join("")}
+        ${JOURNAL_ORDER.map(id => `<button type="button" class="chip ${sel === id ? "sel" : ""}" data-jt="log/${id}">${esc(moduleName(id))}</button>`).join("")}
       </div>
       ${rows.length ? [...groups.entries()].map(([date, items]) => {
         const [y, m, d] = date.split("-").map(Number);
@@ -1227,6 +1229,17 @@ function renderData() {
         <button class="btn wide" id="importBtn" type="button">백업 파일 선택</button>
       </div>
       <div class="panel data-block">
+        <h3>레슨 기록 가져오기</h3>
+        <p>레슨 매니저 설정 → FRET LAB으로 연습 기록 보내기에서 복사한 글을 붙여 넣거나 저장한 파일을 고름. Free practice로 학습일지·홈 그래프에 들어감. 같은 곡·같은 날은 덮어써서 여러 번 가져와도 시간이 두 번 더해지지 않음</p>
+        <textarea id="lessonText" class="lesson-paste" rows="3" placeholder="여기에 붙여 넣기"></textarea>
+        <div class="row-2">
+          <button class="btn primary" id="lessonPasteBtn" type="button">붙여 넣은 기록 가져오기</button>
+          <button class="btn" id="lessonFileBtn" type="button">파일 선택</button>
+        </div>
+        <input type="file" id="lessonFile" accept="application/json,.json" class="hidden">
+        <p class="muted small" style="margin:8px 0 0">가져온 기록 ${list.filter(r => r.module === "free").length}건</p>
+      </div>
+      <div class="panel data-block">
         <h3>저장 상태</h3>
         <dl class="kv small">
           <dt>저장 방식</dt><dd>${esc(Store.storageBackend())}</dd>
@@ -1251,6 +1264,18 @@ function renderData() {
     $("#sndVel").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; Store.setSetting("snd.vel", b.dataset.v === "on"); $("#sndVel").querySelectorAll("button").forEach(x => x.classList.toggle("sel", x === b)); };
     $("#exportBtn").onclick = () => exportBackup(list);
     $("#importBtn").onclick = () => $("#importFile").click();
+    $("#lessonPasteBtn").onclick = async () => {
+      let text = $("#lessonText").value.trim();
+      if (!text) { try { text = (await navigator.clipboard.readText()).trim(); } catch (_) {} }
+      if (!text) return toast("레슨 매니저에서 복사한 기록을 먼저 붙여 넣을 것");
+      await importLesson(text, list);
+    };
+    $("#lessonFileBtn").onclick = () => $("#lessonFile").click();
+    $("#lessonFile").onchange = async e => {
+      const f = e.target.files[0];
+      e.target.value = "";
+      if (f) await importLesson(await f.text(), list);
+    };
     $("#importFile").onchange = async e => {
       const f = e.target.files[0];
       e.target.value = "";
@@ -1323,6 +1348,22 @@ async function importBackup(text, existing) {
   } catch (e) {
     toast("복원 실패: " + e.message);
   }
+}
+
+async function importLesson(text, existing) {
+  const p = LI.parseLessonExport(text);
+  if (!p.ok) { await ask("가져올 수 없음", `<p>${esc(p.error)}</p>`, [{ key: "ok", label: "확인" }]); return; }
+  const plan = LI.lessonPlan(existing, p.records);
+  if (!plan.added && !plan.changed) { toast(`이미 모두 가져온 기록임 (${p.records.length}건)`); return; }
+  const body = `<p>곡 ${p.songs}개 · 날짜별 기록 ${p.records.length}건</p>
+    <p>새 기록 ${plan.added}건${plan.changed ? ` · 시간이 바뀐 기록 ${plan.changed}건 갱신` : ""}${plan.same ? ` · 같은 기록 ${plan.same}건` : ""}<br>학습일지에 더해지는 시간 <b>${formatShort(Math.max(0, plan.addSec))}</b></p>`;
+  const k = await ask("레슨 기록 가져오기", body, [{ key: "go", label: "가져오기", kind: "primary" }, { key: "no", label: "취소", kind: "ghost" }]);
+  if (k !== "go") return;
+  try {
+    await Store.putMany(p.records);
+    toast(`레슨 기록 ${plan.added + plan.changed}건을 가져옴`);
+    render();
+  } catch (e) { toast("가져오기 실패: " + e.message); }
 }
 
 // ───────────── 하단 진행 중 세션 표시 ─────────────

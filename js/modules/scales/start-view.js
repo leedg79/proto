@@ -101,7 +101,7 @@ export function mount(container, api) {
     const dirText = p.up ? "한 옥타브 올라갔다 내려오기" : "한 옥타브 내려갔다 올라오기";
     $("#stnScale").textContent = scaleTitle(p.rootPc, p.scaleId);
     $("#stnMain").textContent = level === "hard" ? (p.degree === "R" ? "근음" : `${p.degree}도음`) : p.noteName;
-    $("#stnSub").textContent = `${p.s}번 줄에서 · ${dirText}${p.region ? ` · ${p.region.label}` : ""}`;
+    $("#stnSub").textContent = `${p.s}번 줄에서 · ${dirText}${p.region ? ` · ${p.region.label} 근처` : ""}`;
     $("#stnReveal").classList.toggle("hidden", c.revealed);
     $("#stnNext").classList.toggle("hidden", !c.revealed);
     const ans = $("#stnAnswer");

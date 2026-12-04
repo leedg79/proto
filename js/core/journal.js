@@ -98,7 +98,7 @@ export function dateKey(year, month, day) {
 // ── 홈 연습량 그래프 (화성학 / 테크닉 / 총량, 분 단위) ──
 export const HARMONY = ["notes", "chords", "scales", "ear"];
 export const TECHNIQUE = ["rhythm", "technique", "licks"];
-export const CHART_MODULES = ["notes", "chords", "scales", "rhythm", "technique", "licks", "ear"];
+export const CHART_MODULES = ["notes", "chords", "scales", "rhythm", "technique", "licks", "ear", "free"];
 const shiftKey = (key, d) => { const [y, m, dd] = key.split("-").map(Number); const t = new Date(y, m - 1, dd + d); return dateKey(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
 // range "week": 오늘 포함 최근 7일(하루 1점), "month": 최근 28일을 7일씩 4점

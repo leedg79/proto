@@ -11,8 +11,8 @@ import { pcsTarget, midiAt } from "../../eval/targets.js";
 export function regionTimeHtml(p) {
   const t = D.clampTime(getSetting(`${p}.time`, D.TIME_DEFAULT));
   return `
-    <div class="field" style="margin-top:14px"><label>연습 구간</label>${segHtml(`${p}Region`, D.REGIONS, getSetting(`${p}.region`, "5-9"))}
-      <p class="muted small" style="margin:6px 0 0">모든 문제의 모양이 이 구간 안에 나옴</p></div>
+    <div class="field" style="margin-top:14px"><label>연습 위치(이 근처에서)</label>${segHtml(`${p}Region`, D.REGIONS, getSetting(`${p}.region`, "5-9"))}
+      <p class="muted small" style="margin:6px 0 0">이 구간에 가장 가까운 모양이 나옴. 모양 폭이 정해져 있어 한두 프렛 밖으로 걸칠 수 있고, 문제에는 실제 모양의 프렛 범위를 적음</p></div>
     <div class="field" style="margin-top:14px">
       <label for="${p}Time">제한시간 <b id="${p}TimeOut">${t}초</b></label>
       <input id="${p}Time" type="range" min="${D.TIME_MIN}" max="${D.TIME_MAX}" step="1" value="${t}">
