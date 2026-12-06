@@ -1,6 +1,6 @@
 // 오프라인 실행용 서비스 워커
 // 파일을 수정해 다시 배포할 때는 CACHE 이름의 숫자를 올려야 iPhone에 새 버전이 반영됨
-const CACHE = "fretlab-v2.17.0";
+const CACHE = "fretlab-v2.17.1";
 const ASSETS = [
   "./sounds/index.json",
   "./sounds/guitar/40.mp3",
@@ -164,7 +164,8 @@ const ASSETS = [
   "./js/modules/technique/tech-view.js",
   "./js/modules/ear/ear-core.js",
   "./js/modules/ear/ear-view.js",
-  "./icons/icon.svg",
+  "./icons/favicon-64.png",
+  "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
